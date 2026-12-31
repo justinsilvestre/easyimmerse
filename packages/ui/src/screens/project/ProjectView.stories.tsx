@@ -108,6 +108,8 @@ const meta = {
   args: {
     projectId: "p1",
     name: "German",
+    isExportingFile: false,
+    onExportFile: fn(),
     children: sections(media, neverExportedSync),
   },
 } satisfies Meta<typeof ProjectView>;
@@ -143,4 +145,8 @@ export const SendingThroughAnkiConnect: Story = {
       { language: "en", role: "translation", dictionaryCount: 0 },
     ]),
   },
+};
+
+export const ExportingProjectFile: Story = {
+  args: { isExportingFile: true },
 };

@@ -15,6 +15,8 @@ const meta = {
     projects: exampleProjects,
     reviewCounts: exampleReviewCounts,
     canManageLibrary: false,
+    isImportingFile: false,
+    onImportFile: fn(),
   },
 } satisfies Meta<typeof HomeView>;
 
@@ -34,11 +36,13 @@ export const CouldNotLoad: Story = { args: { status: "failed", projects: [] } };
 
 export const Offline: Story = { args: { status: "offline", projects: [] } };
 
+export const ImportingProjectFile: Story = { args: { isImportingFile: true } };
+
 export const WithBackupSuggestion: Story = {
   args: {
     suggestion: (
       <BackupNudgeCard
-        place={{ kind: "thisDevice", device: "computer" }}
+        place={{ kind: "thisDevice", device: "computer", isExported: false }}
         sign={{
           kind: "deviceOnly",
           platform: "desktop",

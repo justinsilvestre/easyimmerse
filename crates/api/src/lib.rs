@@ -35,6 +35,7 @@ mod now_ms;
 pub mod pairing_codes;
 mod plugin_compile_cache;
 pub mod plugins;
+mod project_file_transfer;
 pub mod router;
 pub mod routes;
 pub mod serve;

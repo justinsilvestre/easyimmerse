@@ -20,7 +20,9 @@ export function syncStatusLine(
   if (isBackupFault(sign)) return faultLine(sign);
   switch (place.kind) {
     case "thisDevice":
-      return `Saved only ${deviceWhere[place.device]}`;
+      return place.isExported
+        ? `Saved ${deviceWhere[place.device]}, with every project exported to a file`
+        : `Saved only ${deviceWhere[place.device]}`;
     case "server": {
       const backedUp = `Backed up to ${place.serverName}`;
       return place.lastBackedUpMs === null

@@ -23,7 +23,7 @@ unreviewed_count: number,
  */
 uses_anki_connect: boolean, 
 /**
- * Whether a copy of the project's latest change is kept on a server other than this device's own.
+ * Whether a copy of the project's latest change is kept on a server other than this device's own, or in a project file saved since that change.
  * Always true for an account's projects, which live on the server it is logged in to.
  */
 is_backed_up: boolean, };

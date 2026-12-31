@@ -8,7 +8,7 @@ const meta = {
   component: BackupNudgeCard,
   decorators: [withAppStore],
   args: {
-    place: { kind: "thisDevice", device: "computer" },
+    place: { kind: "thisDevice", device: "computer", isExported: false },
     sign: { kind: "deviceOnly", platform: "desktop", hasOfficialServer: true },
     onDismiss: fn(),
   },
@@ -21,7 +21,7 @@ export const OnAComputer: Story = {};
 
 export const InABrowser: Story = {
   args: {
-    place: { kind: "thisDevice", device: "browser" },
+    place: { kind: "thisDevice", device: "browser", isExported: false },
     sign: { kind: "browserOnly" },
   },
 };

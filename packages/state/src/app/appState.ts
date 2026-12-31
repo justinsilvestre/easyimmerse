@@ -6,6 +6,7 @@ import type { NoticesState } from "../notices/noticesState.ts";
 import type { OperationsState } from "../operations/operations.ts";
 import type { PairingForm } from "../pairing/pairingForm.ts";
 import type { PreferencesState } from "../preferences/preferencesState.ts";
+import type { ProjectFilesState } from "../projectFiles/projectFilesFeature.ts";
 import type { RecoveryState } from "../recovery/updateRecovery.ts";
 import type { Route } from "../route/route.ts";
 import type { RouteHistory } from "../route/routeHistory.ts";
@@ -38,4 +39,6 @@ export type AppState = {
   desktopServer: DesktopServerState;
   /** What the person was told of the native app's syncing with the remote its built-in server is linked to. */
   sync: SyncState;
+  /** The export of a project to a project file and the import of such a file, which outlast the screen they were asked for on. */
+  projectFiles: ProjectFilesState;
 };

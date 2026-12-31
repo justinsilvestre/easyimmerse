@@ -54,6 +54,7 @@ export function createNativeEffects(options: {
     pickMediaFile: (accept) => pickPath("Media", accept),
     pickDictionaryFile: (accept) =>
       pickPath("Dictionaries", desktopDictionaryExtensions(accept)),
+    pickProjectFile: (accept) => pickPath("easyImmerse projects", accept),
     ...createPlatformSaveEffects(options.platform),
     savePreference: preferences.save,
     loadPreference: preferences.load,

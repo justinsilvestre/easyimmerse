@@ -23,13 +23,28 @@ const paired: SyncPlace = {
 describe("syncStatusLine", () => {
   it("tells of work saved only on this computer", () => {
     expect(
-      syncStatusLine({ kind: "thisDevice", device: "computer" }, hidden),
+      syncStatusLine(
+        { kind: "thisDevice", device: "computer", isExported: false },
+        hidden,
+      ),
     ).toBe("Saved only on this computer");
+  });
+
+  it("tells that every project on this computer was exported to a file", () => {
+    expect(
+      syncStatusLine(
+        { kind: "thisDevice", device: "computer", isExported: true },
+        hidden,
+      ),
+    ).toBe("Saved on this computer, with every project exported to a file");
   });
 
   it("tells of work saved only in this browser", () => {
     expect(
-      syncStatusLine({ kind: "thisDevice", device: "browser" }, hidden),
+      syncStatusLine(
+        { kind: "thisDevice", device: "browser", isExported: false },
+        hidden,
+      ),
     ).toBe("Saved only in this browser");
   });
 

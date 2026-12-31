@@ -17,6 +17,8 @@ pub static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!("sql/0010_sync.sql")),
         M::up(include_str!("sql/0011_media_copies.sql")),
         M::up(include_str!("sql/0012_library.sql")),
+        M::up(include_str!("sql/0013_project_exports.sql")),
+        M::up(include_str!("sql/0014_sync_rejected_rows.sql")),
     ])
 });
 

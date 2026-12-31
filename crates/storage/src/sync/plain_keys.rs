@@ -41,7 +41,7 @@ pub(crate) fn unplain_key_reason(
 }
 
 /// The column of the row's data that holds its key, or None when the key is a constant.
-fn key_column_of(table: SyncTable) -> Option<&'static str> {
+pub(crate) fn key_column_of(table: SyncTable) -> Option<&'static str> {
     match table {
         SyncTable::ReviewHolds | SyncTable::AnkiPendingDeletions => Some("flashcard_id"),
         SyncTable::Preferences => Some("key"),

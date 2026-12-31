@@ -74,6 +74,10 @@ pub enum StorageError {
     RemoteNotLinked,
     #[error("this device is already linked to a server; unlink it first")]
     AlreadyLinked,
+    #[error("the project file cannot be imported: {0}")]
+    ProjectFileInvalid(String),
+    #[error("the project {0:?} belongs to another account on this server")]
+    ProjectOfAnotherOwner(String),
     #[error("the copy takes {size} bytes, and {used} of the {quota} bytes you may keep are taken")]
     QuotaExceeded { used: u64, quota: u64, size: u64 },
 }

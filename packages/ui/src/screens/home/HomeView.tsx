@@ -1,8 +1,8 @@
 import { pathOfRoute } from "@easyimmerse/state";
 import type { Project, ReviewCounts } from "@easyimmerse/types";
-import { FolderOpen, Plus } from "lucide-react";
+import { FileUp, FolderOpen, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { ButtonLink } from "../../components/common/Button.tsx";
+import { Button, ButtonLink } from "../../components/common/Button.tsx";
 import { EmptyState } from "../../components/common/EmptyState.tsx";
 import { LoadingStatus } from "../../components/common/Skeleton.tsx";
 import { ScreenLayout } from "../../layout/ScreenLayout.tsx";
@@ -13,7 +13,7 @@ import { ProjectCard, ProjectCardSkeleton } from "./ProjectCard.tsx";
 export type ProjectListStatus = "loading" | "ready" | "failed" | "offline";
 
 /**
- * The home screen: a suggestion above all else, if there is one, then the server's library, then the recent projects, most recently opened first, with the way to a new one.
+ * The home screen: a suggestion above all else, if there is one, then the server's library, then the recent projects, most recently opened first, with the way to a new one and the import of a project file.
  * The library section is for someone who manages the library; others reach the library from a project.
  * It is left out while no server answers.
  */
@@ -23,6 +23,8 @@ export function HomeView({
   reviewCounts,
   canManageLibrary,
   suggestion,
+  isImportingFile,
+  onImportFile,
 }: {
   status: ProjectListStatus;
   projects: readonly Project[];
@@ -32,6 +34,9 @@ export function HomeView({
   canManageLibrary: boolean;
   /** A card suggesting another easyImmerse component, such as a way to back up the work. */
   suggestion?: ReactNode;
+  /** Whether a project file is being imported, from the choice of the file until the project opens. */
+  isImportingFile: boolean;
+  onImportFile: () => void;
 }) {
   return (
     <ScreenLayout>
@@ -40,12 +45,26 @@ export function HomeView({
       {status !== "offline" && canManageLibrary && <HomeLibrarySection />}
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-xl font-semibold">Projects</h2>
-        {projects.length > 0 && (
-          <ButtonLink variant="primary" href={newProjectPath}>
-            <Plus className="size-4" aria-hidden />
-            New project
-          </ButtonLink>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {status === "ready" && (
+            <Button
+              variant="subtle"
+              disabled={isImportingFile}
+              onClick={onImportFile}
+            >
+              <FileUp className="size-4" aria-hidden />
+              {isImportingFile
+                ? "Importing project file…"
+                : "Import project file"}
+            </Button>
+          )}
+          {projects.length > 0 && (
+            <ButtonLink variant="primary" href={newProjectPath}>
+              <Plus className="size-4" aria-hidden />
+              New project
+            </ButtonLink>
+          )}
+        </div>
       </div>
       <Projects
         status={status}

@@ -142,7 +142,7 @@ fn push_order(row: &PendingRow) -> (bool, i16, u64) {
 }
 
 /// An entry of `sync_rows` as stored, before its table name is checked.
-struct Entry {
+pub(super) struct Entry {
     table_name: String,
     key: String,
     change_seq: u64,
@@ -151,7 +151,11 @@ struct Entry {
 }
 
 impl Entry {
-    fn into_change(self, conn: &Connection, owner: &OwnerId) -> Result<SyncChange, StorageError> {
+    pub(super) fn into_change(
+        self,
+        conn: &Connection,
+        owner: &OwnerId,
+    ) -> Result<SyncChange, StorageError> {
         let table: SyncTable = self.table_name.parse()?;
         let data = if self.is_deleted {
             None
@@ -180,7 +184,7 @@ impl Entry {
     }
 }
 
-fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
+pub(super) fn read_entry(row: &Row) -> rusqlite::Result<Entry> {
     Ok(Entry {
         table_name: row.get(0)?,
         key: row.get(1)?,

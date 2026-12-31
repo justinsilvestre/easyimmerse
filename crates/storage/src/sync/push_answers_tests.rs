@@ -124,3 +124,29 @@ fn a_rejected_row_is_not_pushed_again() {
     answer(&storage, &remote, PushAnswer::Rejected);
     assert!(!is_pending(&storage, &remote));
 }
+
+/// Whether the placeholder project counts as backed up once the remote has answered its own row and the push has ended.
+fn is_backed_up_after(answers: &[PushAnswer]) -> bool {
+    let (storage, remote) = storage_with_remote();
+    for given in answers {
+        answer(&storage, &remote, given.clone());
+    }
+    let through_seq = storage.local_change_seq().unwrap();
+    storage
+        .set_sync_pushed_through(&remote.id, through_seq)
+        .unwrap();
+    storage.get_project(&project()).unwrap().is_backed_up
+}
+
+#[test]
+fn a_rejected_row_leaves_its_project_not_backed_up() {
+    assert!(!is_backed_up_after(&[PushAnswer::Rejected]));
+}
+
+#[test]
+fn a_row_accepted_after_a_rejection_counts_as_backed_up() {
+    let accepted = PushAnswer::Accepted {
+        remote_updated_at_ms: 7_000,
+    };
+    assert!(is_backed_up_after(&[PushAnswer::Rejected, accepted]));
+}

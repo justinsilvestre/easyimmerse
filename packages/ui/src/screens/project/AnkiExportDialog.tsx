@@ -1,8 +1,9 @@
 import type { AnkiExportScope } from "@easyimmerse/state";
-import { type ReactNode, useId } from "react";
+import { useId } from "react";
 import { Button } from "../../components/common/Button.tsx";
 import { CheckboxField } from "../../components/common/CheckboxField.tsx";
 import { ModalDialog } from "../../components/common/ModalDialog.tsx";
+import { RadioOption } from "../../components/common/RadioOption.tsx";
 import { SegmentedControl } from "../../components/common/SegmentedControl.tsx";
 import { pluralize } from "../../lib/formatting/pluralize.ts";
 import type { MediaItem } from "./MediaList.tsx";
@@ -137,7 +138,7 @@ function QueueChoice({
       <legend className="pb-2 font-medium text-fg">
         Flush these cards from the Anki updates queue after export?
       </legend>
-      <QueueOption
+      <RadioOption
         label="Yes"
         groupName={groupName}
         checked={marksExported}
@@ -145,8 +146,8 @@ function QueueChoice({
       >
         Choose this if you are making this .apkg deck to{" "}
         <strong>update your own Anki collection</strong> right now.
-      </QueueOption>
-      <QueueOption
+      </RadioOption>
+      <RadioOption
         label="No"
         groupName={groupName}
         checked={!marksExported}
@@ -156,46 +157,8 @@ function QueueChoice({
         <strong>send these updates to Anki later</strong> (e.g. via
         AnkiConnect), but you still want this .apkg to share your deck with
         someone else or as a backup.
-      </QueueOption>
+      </RadioOption>
     </fieldset>
-  );
-}
-
-function QueueOption({
-  label,
-  groupName,
-  checked,
-  onSelect,
-  children,
-}: {
-  label: string;
-  groupName: string;
-  checked: boolean;
-  onSelect: () => void;
-  children: ReactNode;
-}) {
-  const labelId = useId();
-  const hintId = useId();
-  return (
-    <label className="flex cursor-pointer items-start gap-3 rounded border border-line px-3 py-2 has-checked:border-accent has-checked:bg-accent-soft">
-      <input
-        type="radio"
-        name={groupName}
-        className="mt-1"
-        checked={checked}
-        aria-labelledby={labelId}
-        aria-describedby={hintId}
-        onChange={onSelect}
-      />
-      <span className="flex flex-col">
-        <span id={labelId} className="text-fg">
-          {label}
-        </span>
-        <span id={hintId} className="text-xs">
-          {children}
-        </span>
-      </span>
-    </label>
   );
 }
 

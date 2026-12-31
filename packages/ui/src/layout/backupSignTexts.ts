@@ -46,7 +46,7 @@ export function backupSignTexts(
       };
     case "deviceOnly":
       return {
-        explanation: `${deviceLosses[sign.platform]} Log in to ${sign.hasOfficialServer ? "the easyImmerse cloud" : "an easyImmerse server"} to back it up there.`,
+        explanation: `${deviceLosses[sign.platform]} Log in to ${sign.hasOfficialServer ? "the easyImmerse cloud" : "an easyImmerse server"} to back it up there, or export each project to a file from its own screen.`,
         fix: null,
       };
     case "linkUnreachable":

@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 use utoipa::ToSchema;
 
+use crate::project_file_transfer::INVALID_PROJECT_FILE;
+
 /// The body of every error response.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
 #[ts(export)]
@@ -177,6 +179,16 @@ impl From<StorageError> for ApiFailure {
             StorageError::SyncValueUnsupported { .. } => ApiFailure::new(
                 StatusCode::BAD_REQUEST,
                 "sync_value_unsupported",
+                error.to_string(),
+            ),
+            StorageError::ProjectFileInvalid(_) => ApiFailure::new(
+                StatusCode::BAD_REQUEST,
+                INVALID_PROJECT_FILE,
+                error.to_string(),
+            ),
+            StorageError::ProjectOfAnotherOwner(_) => ApiFailure::new(
+                StatusCode::CONFLICT,
+                "project_of_another_owner",
                 error.to_string(),
             ),
             StorageError::RemoteNotLinked => {

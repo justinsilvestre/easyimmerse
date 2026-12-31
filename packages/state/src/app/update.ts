@@ -10,6 +10,7 @@ import { trackOperations } from "../operations/trackOperations.ts";
 import { pairingFeature } from "../pairing/updatePairing.ts";
 import { platformCommands } from "../platform/platformCommands.ts";
 import { preferencesFeature } from "../preferences/updatePreferences.ts";
+import { projectFilesFeature } from "../projectFiles/projectFilesFeature.ts";
 import { recoveryEffects } from "../recovery/recoveryEffects.ts";
 import { recoveryFeature } from "../recovery/updateRecovery.ts";
 import { reviewCommands } from "../review/reviewCommands.ts";
@@ -58,6 +59,7 @@ const features = {
   pairing: pairingFeature,
   desktopServer: desktopServerFeature,
   sync: syncFeature,
+  projectFiles: projectFilesFeature,
 } satisfies FeatureTable;
 
 const featureNames = Object.keys(features) as (keyof AppState)[];

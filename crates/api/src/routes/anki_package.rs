@@ -212,7 +212,7 @@ async fn write_package_bytes(
         .map_err(|error| failed(&error))
 }
 
-fn ensure_absolute(path: &str) -> Result<(), ApiFailure> {
+pub(crate) fn ensure_absolute(path: &str) -> Result<(), ApiFailure> {
     if FilePath::new(path).is_absolute() {
         Ok(())
     } else {

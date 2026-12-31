@@ -13,8 +13,10 @@ import {
   selectAnkiExport,
   selectFlashcardSync,
   selectIsAnkiConnectSetupOpen,
+  selectIsExportingProject,
   selectMediaImport,
   selectPathOfStep,
+  selectProjectExportPurpose,
 } from "@easyimmerse/state";
 import type { Project } from "@easyimmerse/types";
 import { useBrowserFileRegistry } from "../../browserFileRegistryContext.ts";
@@ -29,6 +31,7 @@ import { dictionaryStatusesOf } from "./dictionaryStatusesOf.ts";
 import { ImportMediaDialog } from "./ImportMediaDialog.tsx";
 import { MediaSection } from "./MediaSection.tsx";
 import { mediaItemsOf } from "./mediaItemsOf.ts";
+import { ProjectExportDialog } from "./ProjectExportDialog.tsx";
 import { ProjectFlashcardsPanel } from "./ProjectFlashcardsPanel.tsx";
 import { ProjectView } from "./ProjectView.tsx";
 
@@ -43,6 +46,12 @@ export function ProjectOverview({ project }: { project: Project }) {
   const importMedia = useAppSelector(selectMediaImport);
   const ankiExport = useAppSelector(selectAnkiExport);
   const isAnkiConnectSetupOpen = useAppSelector(selectIsAnkiConnectSetupOpen);
+  const isExportingFile = useAppSelector((state) =>
+    selectIsExportingProject(state, project.id),
+  );
+  const exportPurpose = useAppSelector((state) =>
+    selectProjectExportPurpose(state, project.id),
+  );
   const flashcardSync = useAppSelector((state) =>
     selectFlashcardSync(state, project.id),
   );
@@ -57,7 +66,12 @@ export function ProjectOverview({ project }: { project: Project }) {
   );
   const { settings } = project;
   return (
-    <ProjectView projectId={project.id} name={settings.name}>
+    <ProjectView
+      projectId={project.id}
+      name={settings.name}
+      isExportingFile={isExportingFile}
+      onExportFile={() => dispatch(actions.projectExportRequested(project.id))}
+    >
       {dictionaries && (
         <DictionaryStatus
           statuses={dictionaryStatusesOf(dictionaries, settings)}
@@ -91,6 +105,16 @@ export function ProjectOverview({ project }: { project: Project }) {
             dispatch(actions.mediaImportStepTaken(actionId, input))
           }
           onClose={() => dispatch(actions.mediaImportClosed())}
+        />
+      )}
+      {exportPurpose && (
+        <ProjectExportDialog
+          purpose={exportPurpose}
+          onPurposeChange={(purpose) =>
+            dispatch(actions.projectExportPurposeChosen(purpose))
+          }
+          onExport={() => dispatch(actions.projectExportConfirmed())}
+          onClose={() => dispatch(actions.projectExportClosed())}
         />
       )}
       {ankiExport && (

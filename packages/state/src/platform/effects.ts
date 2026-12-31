@@ -33,6 +33,12 @@ export type PickedMediaFile = { name: string; source: MediaFileSource };
 export type PickedDictionaryFile = { name: string; source: MediaFileSource };
 
 /**
+ * A project file the user picked. A desktop or mobile platform names its path for the server to read;
+ * a browser keeps the file in its file registry, where the source finds it.
+ */
+export type PickedProjectFile = { name: string; source: MediaFileSource };
+
+/**
  * Where the user chose to save a file: a path, a cancelled dialog, or a platform that has no save dialog and downloads the file instead.
  * A `staging` path lies inside the app: the platform lets the user choose where to keep a copy once the file is written there.
  */
@@ -73,6 +79,8 @@ export interface Effects {
   pickDictionaryFile(
     accept: readonly string[],
   ): Promise<PickedDictionaryFile | null>;
+  /** Opens the platform's file dialog for an easyImmerse project file. Resolves null when the user cancels. */
+  pickProjectFile(accept: readonly string[]): Promise<PickedProjectFile | null>;
   /** Asks where to save a file, suggesting a name. A platform without a save dialog answers `unsupported`. */
   pickSavePath(suggestedFileName: string): Promise<SavePathPick>;
   /**

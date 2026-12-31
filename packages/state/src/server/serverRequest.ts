@@ -33,6 +33,10 @@ import type {
   PlaybackMethodResponse,
   PluginForm,
   Project,
+  ProjectFileImported,
+  ProjectFilePreview,
+  ProjectFilePurpose,
+  ProjectImportOptions,
   ProjectSettings,
   ReviewAnswerResponse,
   ReviewAnswerUndone,
@@ -68,7 +72,9 @@ import type {
 import type {
   PickedDictionaryFile,
   PickedMediaFile,
+  PickedProjectFile,
 } from "../platform/effects.ts";
+import type { ProjectFileExport } from "../projectFiles/projectFileExport.ts";
 import type { AccountVia } from "./serverSelectors.ts";
 
 /** A request to the server that an update may send, one member per endpoint an update needs. */
@@ -305,7 +311,28 @@ export type ServerRequest =
       hold: ReviewHoldKind;
     }
   /** Brings a card back into the review, as unburying or unsuspending it does. */
-  | { kind: "liftReviewHold"; projectId: string; flashcardId: string };
+  | { kind: "liftReviewHold"; projectId: string; flashcardId: string }
+  /**
+   * Exports a project to a project file, saved at `savePath`, or handed back for download when it is null.
+   * A `staged` file lies inside the app, and its delivery is recorded by `recordProjectExported` once the user keeps a copy.
+   */
+  | {
+      kind: "exportProjectFile";
+      projectId: string;
+      purpose: ProjectFilePurpose;
+      savePath: string | null;
+      staged: boolean;
+    }
+  /** Records that the user kept a copy of a staged project file, which holds the project's changes up to `throughSeq`. */
+  | { kind: "recordProjectExported"; projectId: string; throughSeq: number }
+  /** Asks what a picked project file holds: the server reads one with a path, and a browser's file is sent as bytes. */
+  | { kind: "previewProjectFile"; file: PickedProjectFile }
+  /** Imports a picked project file, which reaches the server as it does for its preview. */
+  | {
+      kind: "importProjectFile";
+      file: PickedProjectFile;
+      options: ProjectImportOptions;
+    };
 
 /** The kind of a server request. */
 export type ServerRequestKind = ServerRequest["kind"];
@@ -396,6 +423,11 @@ export type ServerResponses = {
   holdReviewCard: void;
   // biome-ignore lint/suspicious/noConfusingVoidType: The endpoint answers with no data, which RTK Query types as void.
   liftReviewHold: void;
+  exportProjectFile: ProjectFileExport;
+  // biome-ignore lint/suspicious/noConfusingVoidType: The endpoint answers with no data, which RTK Query types as void.
+  recordProjectExported: void;
+  previewProjectFile: ProjectFilePreview;
+  importProjectFile: ProjectFileImported;
 };
 
 /** Why a request failed: an HTTP status, or a marker for a request that never reached a server, was aborted, or ended without data. */

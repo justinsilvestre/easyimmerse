@@ -42,6 +42,7 @@ pub mod pairing;
 pub mod password_reset;
 pub mod plugins;
 pub mod preferences;
+pub mod project_files;
 pub mod projects;
 pub mod review;
 pub mod sessions;

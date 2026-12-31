@@ -25,6 +25,7 @@ mod ownership;
 mod pairing;
 mod plugin_routes;
 mod preferences;
+mod project_files;
 mod projects;
 mod review;
 mod sidecar_subtitles;
