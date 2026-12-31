@@ -49,7 +49,8 @@ function importSettled(
   fileName: string,
 ) {
   if (isAborted(outcome)) return updated(false);
-  if (!outcome.ok) return updated(false, importFailedNotice(fileName, outcome.error));
+  if (!outcome.ok)
+    return updated(false, importFailedNotice(fileName, outcome.error));
   const { project } = outcome.data;
   return updated(
     false,

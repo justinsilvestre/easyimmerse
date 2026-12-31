@@ -61,7 +61,10 @@ describe("exportProjectFile", () => {
     await exported;
     expect(calls[0]).toMatchObject({
       path: "/projects/p1/export",
-      init: { method: "POST", body: JSON.stringify({ save_path: null, staged: false }) },
+      init: {
+        method: "POST",
+        body: JSON.stringify({ save_path: null, staged: false }),
+      },
     });
   });
 

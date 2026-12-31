@@ -10,7 +10,8 @@ type Reasons = Record<string, string>;
 const serverReasons: Reasons = {
   NETWORK:
     "easyImmerse couldn't reach the server. Check your connection, then try again.",
-  OFFLINE: "This needs an easyImmerse server, and the app isn't connected to one.",
+  OFFLINE:
+    "This needs an easyImmerse server, and the app isn't connected to one.",
 };
 
 const notWritable =
@@ -92,8 +93,7 @@ function reasonOf(
   { code, status }: Pick<RequestFailure, "code" | "status">,
 ): string {
   const key = [code, String(status)].find(
-    (candidate) =>
-      candidate !== undefined && Object.hasOwn(reasons, candidate),
+    (candidate) => candidate !== undefined && Object.hasOwn(reasons, candidate),
   );
   return (key && reasons[key]) ?? "Try again in a moment.";
 }

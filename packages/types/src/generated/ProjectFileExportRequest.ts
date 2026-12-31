@@ -4,4 +4,9 @@ export type ProjectFileExportRequest = {
 /**
  * The absolute path to write the file to, on the server's machine. Null to receive the file in the response.
  */
-save_path: string | null, };
+save_path: string | null, 
+/**
+ * Whether the save path lies inside the app, from which the user has yet to keep a copy.
+ * The project then counts as backed up only once `recordProjectExported` tells that a copy was kept.
+ */
+staged: boolean, };

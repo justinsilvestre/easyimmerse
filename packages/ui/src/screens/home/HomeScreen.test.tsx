@@ -1,7 +1,13 @@
 import type { BackendClient } from "@easyimmerse/backend";
 import { selectRoute } from "@easyimmerse/state";
 import type { CurrentPrincipal } from "@easyimmerse/types";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFakeBackendClient } from "../../testSupport/createFakeBackendClient.ts";
 import {

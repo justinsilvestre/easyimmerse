@@ -1157,9 +1157,26 @@ export interface paths {
         /**
          * Saves the project's settings, media file list, subtitle tracks, alignments, flashcards and review history as a project file.
          *     Media files themselves are left out. Once the file has been saved, or sent to the client in full,
-         *     the project counts as backed up until it next changes.
+         *     the project counts as backed up until it next changes; a staged file counts only once `recordProjectExported` is called.
          */
         post: operations["exportProjectFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/exported": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Records that the user kept a copy of a staged project file, so that the project counts as backed up unless it has changed since. */
+        post: operations["recordProjectExported"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3451,6 +3468,14 @@ export interface components {
             /** @description Whether the project's flashcards are sent to Anki through AnkiConnect. The setup turns it on, and only the user turns it off. */
             uses_anki_connect: boolean;
         };
+        /** @description That the user kept a copy of a staged project file. */
+        ProjectExportedRequest: {
+            /**
+             * Format: int64
+             * @description The `through_seq` the server answered when it staged the file, so that a change made since leaves the project not backed up.
+             */
+            through_seq: number;
+        };
         /** @description One project's data as saved to a project file. Media bytes are never included. */
         ProjectFile: {
             /** @description The version of the easyImmerse server that wrote the file, to help with reports of files that will not import. */
@@ -3472,6 +3497,11 @@ export interface components {
         ProjectFileExportRequest: {
             /** @description The absolute path to write the file to, on the server's machine. Null to receive the file in the response. */
             save_path?: string | null;
+            /**
+             * @description Whether the save path lies inside the app, from which the user has yet to keep a copy.
+             *     The project then counts as backed up only once `recordProjectExported` tells that a copy was kept.
+             */
+            staged?: boolean;
         };
         ProjectFileImportLocalRequest: {
             /** @description The absolute path of the project file, on the server's machine. */
@@ -3494,6 +3524,11 @@ export interface components {
         /** @description Where the server wrote the project file. */
         ProjectFileSaved: {
             path: string;
+            /**
+             * Format: int64
+             * @description The server's change sequence up to which the file holds the project's changes.
+             */
+            through_seq: number;
         };
         ProjectId: string;
         /** @description Everything a user sets about a project, as the project form edits it. */
@@ -7921,7 +7956,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectFileImported"];
                 };
             };
-            /** @description Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`) */
+            /** @description Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7990,7 +8025,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectFileImported"];
                 };
             };
-            /** @description Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or a file that could not be read */
+            /** @description Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`), or a file that could not be read */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -8706,6 +8741,58 @@ export interface operations {
             };
             /** @description A save path, from a token that may not name local paths (code `local_paths_not_allowed`) */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such project */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    recordProjectExported: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectExportedRequest"];
+            };
+        };
+        responses: {
+            /** @description The export was recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

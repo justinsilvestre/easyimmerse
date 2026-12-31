@@ -89,14 +89,11 @@ function exportSettled(
       exportFailedNotice(cachedProjectName(backend, projectId), outcome.error),
     );
   if (request.staged && outcome.data.kind === "saved")
-    return updated(
-      { projectId, stagedThroughSeq: outcome.data.through_seq },
-      {
-        type: "saveProjectFileCopy",
-        path: outcome.data.path,
-        fileName: fileNameOf(backend, projectId),
-      } satisfies Effect,
-    );
+    return updated({ projectId, stagedThroughSeq: outcome.data.through_seq }, {
+      type: "saveProjectFileCopy",
+      path: outcome.data.path,
+      fileName: fileNameOf(backend, projectId),
+    } satisfies Effect);
   return updated(null, exportedNotice(), ...download(outcome.data));
 }
 

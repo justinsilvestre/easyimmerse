@@ -82,7 +82,11 @@ describe("updateProjectFileExport", () => {
     ).toContainEqual({
       type: "sendRequest",
       id: "projectFile/exported",
-      request: { kind: "recordProjectExported", projectId: "p1", throughSeq: 9 },
+      request: {
+        kind: "recordProjectExported",
+        projectId: "p1",
+        throughSeq: 9,
+      },
     });
   });
 
@@ -167,7 +171,10 @@ describe("updateProjectFileExport", () => {
       exportingAfter(
         requested,
         picked,
-        exported({ ok: true, data: { kind: "saved", path: "/files/K", through_seq: 9 } }),
+        exported({
+          ok: true,
+          data: { kind: "saved", path: "/files/K", through_seq: 9 },
+        }),
       ),
     ).toBeNull();
   });
@@ -177,7 +184,10 @@ describe("updateProjectFileExport", () => {
       noticesAfter(
         requested,
         picked,
-        exported({ ok: true, data: { kind: "saved", path: "/files/K", through_seq: 9 } }),
+        exported({
+          ok: true,
+          data: { kind: "saved", path: "/files/K", through_seq: 9 },
+        }),
       ),
     ).toEqual(["Exported the project file."]);
   });
@@ -233,9 +243,9 @@ describe("updateProjectFileExport", () => {
   });
 
   it("stays under way while the user chooses where to keep a copy", () => {
-    expect(
-      exportingAfter(requested, staged, stagedExported)?.projectId,
-    ).toBe("p1");
+    expect(exportingAfter(requested, staged, stagedExported)?.projectId).toBe(
+      "p1",
+    );
   });
 
   it("says the file was exported once the user keeps a copy", () => {

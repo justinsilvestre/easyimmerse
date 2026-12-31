@@ -173,6 +173,7 @@ export type * from "./PreviewDictionaryTableQuery";
 export type * from "./PreviewLocalDictionaryTableRequest";
 export type * from "./ProgressEvent";
 export type * from "./Project";
+export type * from "./ProjectExportedRequest";
 export type * from "./ProjectFile";
 export type * from "./ProjectFileExportRequest";
 export type * from "./ProjectFileImportLocalRequest";

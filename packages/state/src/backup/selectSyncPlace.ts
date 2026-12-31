@@ -32,7 +32,7 @@ export type SyncPlace =
  */
 export function selectSyncPlace(root: RootState): SyncPlace {
   const { config, cloudUrl } = root.app.server;
-  if (config === null) 
+  if (config === null)
     return { kind: "thisDevice", device: "browser", isExported: false };
   if (config.bundledIn !== undefined) return builtInPlace(root, config);
   if (isLaunchHolder(root))
@@ -69,7 +69,9 @@ function builtInPlace(root: RootState, config: ServerConfig): SyncPlace {
 function isEveryProjectBackedUp({ backend }: RootState): boolean {
   const projects =
     cacheEntry(backend, "listProjects", undefined)?.data?.projects ?? [];
-  return projects.length > 0 && projects.every((project) => project.is_backed_up);
+  return (
+    projects.length > 0 && projects.every((project) => project.is_backed_up)
+  );
 }
 
 function isLaunchHolder({ backend }: RootState): boolean {

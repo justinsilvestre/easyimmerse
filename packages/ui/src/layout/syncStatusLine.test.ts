@@ -23,7 +23,10 @@ const paired: SyncPlace = {
 describe("syncStatusLine", () => {
   it("tells of work saved only on this computer", () => {
     expect(
-      syncStatusLine({ kind: "thisDevice", device: "computer", isExported: false }, hidden),
+      syncStatusLine(
+        { kind: "thisDevice", device: "computer", isExported: false },
+        hidden,
+      ),
     ).toBe("Saved only on this computer");
   });
 
@@ -38,7 +41,10 @@ describe("syncStatusLine", () => {
 
   it("tells of work saved only in this browser", () => {
     expect(
-      syncStatusLine({ kind: "thisDevice", device: "browser", isExported: false }, hidden),
+      syncStatusLine(
+        { kind: "thisDevice", device: "browser", isExported: false },
+        hidden,
+      ),
     ).toBe("Saved only in this browser");
   });
 

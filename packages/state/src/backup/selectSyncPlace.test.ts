@@ -70,38 +70,64 @@ const placeOf = (
 
 describe("selectSyncPlace", () => {
   it("places the work in this browser while the app runs without a server", () => {
-    expect(placeOf(null)).toEqual({ kind: "thisDevice", device: "browser", isExported: false });
+    expect(placeOf(null)).toEqual({
+      kind: "thisDevice",
+      device: "browser",
+      isExported: false,
+    });
   });
 
   it("places the work on this computer while the desktop app is linked to no remote", () => {
     expect(placeOf(builtIn("desktop"), statusOf(null))).toEqual({
       kind: "thisDevice",
-      device: "computer", isExported: false,
+      device: "computer",
+      isExported: false,
     });
   });
 
   it("places the work on this device while the mobile app has not reported its link", () => {
     expect(placeOf(builtIn("mobile"))).toEqual({
       kind: "thisDevice",
-      device: "mobile", isExported: false,
+      device: "mobile",
+      isExported: false,
     });
   });
 
   it.each([
-    { description: "every project is", areBackedUp: [true, true], isExported: true },
-    { description: "one project is not", areBackedUp: [true, false], isExported: false },
-    { description: "there is no project to be", areBackedUp: [], isExported: false },
-  ])("tells whether the work was exported while $description backed up without a link", ({ areBackedUp, isExported }) => {
-    const projects = areBackedUp.map(
-      (is_backed_up, index) => ({ id: `p${index}`, is_backed_up }) as Project,
-    );
-    expect(
-      placeOf(
-        builtIn("desktop"),
-        serverCacheWith("listProjects", undefined, { projects }, statusOf(null)),
-      ),
-    ).toMatchObject({ isExported });
-  });
+    {
+      description: "every project is",
+      areBackedUp: [true, true],
+      isExported: true,
+    },
+    {
+      description: "one project is not",
+      areBackedUp: [true, false],
+      isExported: false,
+    },
+    {
+      description: "there is no project to be",
+      areBackedUp: [],
+      isExported: false,
+    },
+  ])(
+    "tells whether the work was exported while $description backed up without a link",
+    ({ areBackedUp, isExported }) => {
+      const projects = areBackedUp.map(
+        (is_backed_up, index) => ({ id: `p${index}`, is_backed_up }) as Project,
+      );
+      expect(
+        placeOf(
+          builtIn("desktop"),
+          serverCacheWith(
+            "listProjects",
+            undefined,
+            { projects },
+            statusOf(null),
+          ),
+        ),
+      ).toMatchObject({ isExported });
+    },
+  );
 
   it("places the work on the remote the built-in server is linked to, with its last backup", () => {
     expect(placeOf(builtIn("desktop"), statusOf(link))).toEqual({

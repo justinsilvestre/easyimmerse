@@ -17,19 +17,35 @@ const paired = (usesAccounts: boolean) =>
 describe("syncMenuOptions", () => {
   it("offers to log in and to let other devices connect on the desktop", () => {
     expect(
-      labelsOf(syncMenuOptions({ kind: "thisDevice", device: "computer", isExported: false })),
+      labelsOf(
+        syncMenuOptions({
+          kind: "thisDevice",
+          device: "computer",
+          isExported: false,
+        }),
+      ),
     ).toEqual(["Log in or sign up", "Let other devices connect"]);
   });
 
   it("offers to log in and to pair with the desktop app elsewhere", () => {
     expect(
-      labelsOf(syncMenuOptions({ kind: "thisDevice", device: "browser", isExported: false })),
+      labelsOf(
+        syncMenuOptions({
+          kind: "thisDevice",
+          device: "browser",
+          isExported: false,
+        }),
+      ),
     ).toEqual(["Log in or sign up", "Pair with your desktop app"]);
   });
 
   it("opens the local network sync page to pair", () => {
     expect(
-      syncMenuOptions({ kind: "thisDevice", device: "mobile", isExported: false })[1]?.actions,
+      syncMenuOptions({
+        kind: "thisDevice",
+        device: "mobile",
+        isExported: false,
+      })[1]?.actions,
     ).toEqual([actions.navigated({ type: "openPairing" })]);
   });
 

@@ -3,4 +3,8 @@
 /**
  * Where the server wrote the project file.
  */
-export type ProjectFileSaved = { path: string, };
+export type ProjectFileSaved = { path: string, 
+/**
+ * The server's change sequence up to which the file holds the project's changes.
+ */
+through_seq: number, };
