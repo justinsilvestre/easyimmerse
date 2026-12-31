@@ -154,7 +154,8 @@ fn apply_one(
     Ok(PushVerdict::Superseded { current })
 }
 
-fn clamped(updated_at_ms: u64, now_ms: u64) -> u64 {
+/// The modification time as this server takes it.
+pub(super) fn clamped(updated_at_ms: u64, now_ms: u64) -> u64 {
     if updated_at_ms > now_ms.saturating_add(ALLOWED_CLOCK_LEAD_MS) {
         now_ms
     } else {

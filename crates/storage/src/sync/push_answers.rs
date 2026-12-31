@@ -1,7 +1,7 @@
 //! Recording what a remote did with the rows this server pushed to it.
 
 use easyimmerse_core::sync::ConflictKept;
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior, params};
 
 use super::changes::change_of;
 use super::codec::stamp;
@@ -45,6 +45,7 @@ pub fn record_push_answers(
     transaction.execute_batch("PRAGMA defer_foreign_keys = ON")?;
     let mut puller = Puller::new(&remote.owner_id, &remote.id, now_ms);
     for answered in answers {
+        record_whether_rejected(&transaction, remote, answered)?;
         match &answered.answer {
             PushAnswer::Accepted {
                 remote_updated_at_ms,
@@ -64,6 +65,24 @@ pub fn record_push_answers(
     }
     transaction.commit()?;
     Ok(puller.applied)
+}
+
+/// Notes a row the remote refused, or forgets that it once did.
+fn record_whether_rejected(
+    conn: &Connection,
+    remote: &StoredRemote,
+    answered: &AnsweredPush,
+) -> Result<(), StorageError> {
+    let sql = if answered.answer == PushAnswer::Rejected {
+        "INSERT OR IGNORE INTO sync_rejected_rows (remote_id, table_name, row_key) VALUES (?1, ?2, ?3)"
+    } else {
+        "DELETE FROM sync_rejected_rows WHERE remote_id = ?1 AND table_name = ?2 AND row_key = ?3"
+    };
+    conn.execute(
+        sql,
+        params![remote.id, answered.table.as_str(), answered.key],
+    )?;
+    Ok(())
 }
 
 /// Records the remote's time for the row. When the remote changed the time, as it does with a time ahead of its clock,

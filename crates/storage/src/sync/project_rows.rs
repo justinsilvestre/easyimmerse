@@ -18,19 +18,20 @@ pub struct ProjectSnapshot {
 }
 
 /// Reads the owner's project as a project file holds it.
-/// The sequence is read before the rows, so a change made in between leaves the project not backed up rather than wrongly so.
+/// Everything is read in one transaction, so a change made meanwhile is in neither the rows nor the sequence.
 pub fn project_snapshot(
     conn: &Connection,
     owner: &OwnerId,
     project_id: &ProjectId,
 ) -> Result<ProjectSnapshot, StorageError> {
-    let through_seq = conn.query_row(
+    let transaction = conn.unchecked_transaction()?;
+    let through_seq = transaction.query_row(
         "SELECT COALESCE(MAX(change_seq), 0) FROM sync_rows WHERE project_id = ?1",
         params![project_id.0],
         |row| read_unsigned(row, 0),
     )?;
     Ok(ProjectSnapshot {
-        rows: project_rows(conn, owner, project_id)?,
+        rows: project_rows(&transaction, owner, project_id)?,
         through_seq,
     })
 }

@@ -264,3 +264,26 @@ mod import_local {
         assert_eq!(response.json()["code"], "local_paths_not_allowed");
     }
 }
+
+mod import_from_another_account {
+    use super::*;
+    use crate::sync::{linked, sync_round};
+
+    /// A device linked to an account, after importing and syncing a project that belongs to someone else on the same server.
+    async fn device_with_a_project_the_remote_refuses() -> TestServer {
+        let (remote, device) = linked().await;
+        let file = export(&remote).await.bytes;
+        let response = device
+            .post_bytes("/projects/import", "application/json", file)
+            .await;
+        assert_eq!(response.status, 200, "{}", response.text());
+        sync_round(&device).await;
+        device
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn leaves_the_project_not_backed_up_when_the_remote_refuses_it() {
+        let device = device_with_a_project_the_remote_refuses().await;
+        assert_eq!(is_backed_up(&device).await, false);
+    }
+}

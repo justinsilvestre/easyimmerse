@@ -10,7 +10,8 @@ use crate::stored_integer::{read_json, read_unsigned, to_stored_integer};
 
 /// The project columns followed by the counts and the backed-up flag, as every project query selects them.
 /// Cards the user set aside from the review, as the database's clock finds them, are not counted.
-/// A launch owner's project is backed up when a remote of the owner holds every change up to the project's latest,
+/// A launch owner's project is backed up when a remote of the owner holds every change up to the project's latest
+/// and refused none of the project's rows,
 /// or when it was saved to a project file after its latest change.
 const PROJECT_COLUMNS: &str = "p.id, p.name, p.target_language, p.translation_language, \
      p.flashcard_fields_json, p.default_tags_json, p.tags_media_name, p.fills_audio_with_tts, \
@@ -23,9 +24,12 @@ const PROJECT_COLUMNS: &str = "p.id, p.name, p.target_language, p.translation_la
       AND NOT EXISTS (SELECT 1 FROM review_holds h WHERE h.flashcard_id = f.id \
       AND (h.until_ms IS NULL OR h.until_ms > CAST(unixepoch('subsec') * 1000 AS INTEGER)))), \
      p.owner_id <> 'launch' \
-      OR COALESCE((SELECT MAX(s.change_seq) FROM sync_rows s WHERE s.project_id = p.id), 0) \
-      <= COALESCE((SELECT MAX(r.pushed_through_seq) FROM sync_remotes r \
-      WHERE r.owner_id = p.owner_id), -1) \
+     OR EXISTS (SELECT 1 FROM sync_remotes r WHERE r.owner_id = p.owner_id \
+      AND r.pushed_through_seq \
+      >= COALESCE((SELECT MAX(s.change_seq) FROM sync_rows s WHERE s.project_id = p.id), 0) \
+      AND NOT EXISTS (SELECT 1 FROM sync_rejected_rows x \
+      JOIN sync_rows s ON s.table_name = x.table_name AND s.row_key = x.row_key \
+      WHERE x.remote_id = r.id AND s.project_id = p.id AND s.is_deleted = 0)) \
      OR COALESCE((SELECT MAX(s.change_seq) FROM sync_rows s WHERE s.project_id = p.id), 0) \
       <= COALESCE((SELECT e.exported_through_seq FROM project_exports e \
       WHERE e.project_id = p.id), -1)";

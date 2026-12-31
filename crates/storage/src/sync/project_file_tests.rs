@@ -275,6 +275,196 @@ mod import {
     }
 }
 
+mod import_over_deletions {
+    use easyimmerse_core::media_file::MediaFileId;
+
+    use super::*;
+
+    fn add_media_file(storage: &Storage, name: &str) -> MediaFileId {
+        let source = MediaFileSource::Path {
+            path: format!("/media/{name}"),
+        };
+        storage
+            .add_media_file(&project(), name, &source)
+            .unwrap()
+            .id
+    }
+
+    fn now_ms() -> u64 {
+        crate::new_row::now_ms()
+    }
+
+    fn import_now(storage: &Storage, rows: &[PushedChange]) -> ProjectImport {
+        storage
+            .import_project_rows(&launch(), &project(), rows, now_ms())
+            .unwrap()
+    }
+
+    fn review_count(storage: &Storage) -> usize {
+        exported(storage, &project())
+            .iter()
+            .filter(|row| row.table == SyncTable::ReviewLog)
+            .count()
+    }
+
+    /// A store that deleted a media file, and the project's rows from another device,
+    /// which still has the media file and made a flashcard from it and reviewed it.
+    fn without_media_file_and_flashcard() -> (Storage, Vec<PushedChange>) {
+        let storage = seeded_storage();
+        let media_file_id = add_media_file(&storage, "Folge 1.mkv");
+        let source = seeded_storage();
+        let rows = file_rows(exported(&storage, &project()));
+        source
+            .import_project_rows(&launch(), &project(), &rows, now_ms())
+            .unwrap();
+        let id = FlashcardId(crate::new_row::generate_id());
+        let mut card = draft("Haus");
+        card.media_file_id = Some(media_file_id.clone());
+        source.create_flashcard(&project(), &id, &card).unwrap();
+        rate(&source, &id, ReviewRating::Good, NOON_MS);
+        storage.remove_media_file(&media_file_id).unwrap();
+        (storage, file_rows(exported(&source, &project())))
+    }
+
+    #[test]
+    fn keeps_a_flashcard_whose_media_file_was_deleted_here() {
+        let (storage, rows) = without_media_file_and_flashcard();
+        import_now(&storage, &rows);
+        assert_eq!(
+            storage.list_flashcards(&project()).unwrap()[0].media_file_id,
+            None
+        );
+    }
+
+    #[test]
+    fn keeps_the_reviews_of_a_flashcard_whose_media_file_was_deleted_here() {
+        let (storage, rows) = without_media_file_and_flashcard();
+        import_now(&storage, &rows);
+        assert_eq!(review_count(&storage), 1);
+    }
+
+    #[test]
+    fn keeps_a_media_file_deleted_here_after_the_export_deleted() {
+        let (storage, rows) = without_media_file_and_flashcard();
+        import_now(&storage, &rows);
+        assert!(storage.list_media_files(&project()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn leaves_out_the_reviews_of_a_flashcard_deleted_here() {
+        let storage = seeded_storage();
+        let id = make_flashcard(&storage, &project(), "Haus");
+        rate(&storage, &id, ReviewRating::Good, NOON_MS);
+        let rows = file_rows(exported(&storage, &project()));
+        storage.delete_flashcard(&id).unwrap();
+        import_now(&storage, &rows);
+        assert_eq!(review_count(&storage), 0);
+    }
+
+    #[test]
+    fn restores_a_project_whose_translation_was_deleted_before_it() {
+        let storage = seeded_storage();
+        let original = add_media_file(&storage, "original.epub");
+        let translation = add_media_file(&storage, "translation.epub");
+        storage
+            .set_translation_document(&original, Some(&translation))
+            .unwrap();
+        let mut rows = file_rows(exported(&storage, &project()));
+        // The original comes first, so that it names a translation that has yet to come back.
+        rows.sort_by_key(|row| row.key == translation.0);
+        storage.remove_media_file(&translation).unwrap();
+        storage.delete_project(&project()).unwrap();
+        import_now(&storage, &rows);
+        assert_eq!(storage.list_media_files(&project()).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn restores_a_project_deleted_by_a_device_whose_clock_is_ahead() {
+        let storage = seeded_storage();
+        let rows = file_rows(exported(&storage, &project()));
+        storage.delete_project(&project()).unwrap();
+        let ten_minutes_ago = now_ms() - 600_000;
+        storage
+            .import_project_rows(&launch(), &project(), &rows, ten_minutes_ago)
+            .unwrap();
+        assert!(storage.get_project(&project()).is_ok());
+    }
+}
+
+mod import_of_a_crafted_file {
+    use serde_json::Value;
+
+    use super::*;
+
+    fn with_value(table: SyncTable, column: &str, value: &str) -> Vec<PushedChange> {
+        let mut rows = project_file();
+        let row = rows.iter_mut().find(|row| row.table == table).unwrap();
+        row.data
+            .as_mut()
+            .unwrap()
+            .insert(column.to_string(), Value::from(value));
+        rows
+    }
+
+    fn is_refused(rows: &[PushedChange]) -> bool {
+        let storage = Storage::open_in_memory().unwrap();
+        matches!(
+            import(&storage, &launch(), rows),
+            Err(StorageError::ProjectFileInvalid(_))
+        )
+    }
+
+    #[test]
+    fn is_refused_when_the_projects_settings_cannot_be_read() {
+        assert!(is_refused(&with_value(
+            SyncTable::Projects,
+            "flashcard_fields_json",
+            "not JSON"
+        )));
+    }
+
+    #[test]
+    fn is_refused_when_a_number_is_text() {
+        assert!(is_refused(&with_value(
+            SyncTable::Flashcards,
+            "created_at_ms",
+            "yesterday"
+        )));
+    }
+
+    #[test]
+    fn leaves_the_projects_readable_when_it_is_refused() {
+        let storage = Storage::open_in_memory().unwrap();
+        let rows = with_value(SyncTable::Projects, "flashcard_fields_json", "not JSON");
+        let _ = import(&storage, &launch(), &rows);
+        assert!(storage.list_projects(&launch()).is_ok());
+    }
+
+    #[test]
+    fn is_refused_when_it_would_move_a_flashcard_out_of_another_project() {
+        let storage = seeded_storage();
+        let id = make_flashcard(&storage, &other_project(), "Baum");
+        let mut rows = project_file();
+        let card = rows
+            .iter_mut()
+            .find(|row| row.table == SyncTable::Flashcards)
+            .unwrap();
+        card.key = id.0.clone();
+        card.updated_at_ms = crate::new_row::now_ms() + 1_000;
+        card.data
+            .as_mut()
+            .unwrap()
+            .insert("id".to_string(), Value::from(id.0));
+        let result = storage.import_project_rows(
+            &launch(),
+            &project(),
+            &rows,
+            crate::new_row::now_ms() + 1_000,
+        );
+        assert!(matches!(result, Err(StorageError::ProjectFileInvalid(_))));
+    }
+}
+
 mod backed_up {
     use super::*;
 
