@@ -1,7 +1,7 @@
 import type { BackendClient } from "@easyimmerse/backend";
 import { selectRoute } from "@easyimmerse/state";
 import type { CurrentPrincipal } from "@easyimmerse/types";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { createFakeBackendClient } from "../../testSupport/createFakeBackendClient.ts";
 import {
@@ -91,6 +91,54 @@ describe("HomeScreen", () => {
       const { store } = renderHome();
       fireEvent.click(await screen.findByRole("link", { name: "New project" }));
       expect(selectRoute(store.getState())).toEqual({ screen: "newProject" });
+    });
+  });
+
+  describe("when importing a project file", () => {
+    it("asks for a project file when Import project file is clicked", async () => {
+      const { effects } = renderHome();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Import project file" }),
+      );
+      expect(effects.calls).toContainEqual({
+        type: "pickProjectFile",
+        accept: [".easyimmerse-project"],
+      });
+    });
+
+    it("shows the import as under way until the file is picked", async () => {
+      renderHome();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Import project file" }),
+      );
+      expect(
+        screen.getByRole("button", { name: "Importing project file…" }),
+      ).toHaveProperty("disabled", true);
+    });
+
+    it("opens the imported project", async () => {
+      const client = createFakeBackendClient({
+        ...fixtureResponses,
+        "POST /projects/import-local": {
+          project: { ...fixtureProject, id: "p2" },
+          imported_rows: 3,
+          superseded_rows: 0,
+        },
+      });
+      const { effects, store } = renderHome(client);
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Import project file" }),
+      );
+      effects.resolvePickProjectFile({
+        name: "Beta.easyimmerse-project",
+        source: { kind: "path", path: "/files/Beta.easyimmerse-project" },
+      });
+      await waitFor(() =>
+        expect(selectRoute(store.getState())).toEqual({
+          screen: "project",
+          projectId: "p2",
+        }),
+      );
     });
   });
 

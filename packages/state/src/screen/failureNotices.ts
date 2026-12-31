@@ -38,6 +38,12 @@ export function failureNotices(action: AppAction) {
           "The Anki deck package was saved, but the export could not be recorded",
         ),
       ];
+    case "recordProjectExported":
+      return [
+        failure(
+          "The project file was saved, but the app couldn't note it, so the project doesn't count as backed up yet. Export it again once the app reaches its server",
+        ),
+      ];
     case "setAnkiConnect":
       return [failure("AnkiConnect could not be turned on or off")];
     default:

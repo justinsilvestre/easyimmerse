@@ -1,4 +1,8 @@
+use easyimmerse_core::flashcard::FlashcardId;
+use easyimmerse_core::library::LibraryItemId;
+use easyimmerse_core::media_file::MediaFileSource;
 use easyimmerse_core::project::ProjectId;
+use easyimmerse_core::review::ReviewRating;
 
 use super::apply_pushed::PushedChange;
 use super::changes::SyncChange;
@@ -6,13 +10,16 @@ use super::project_import::ProjectImport;
 use super::tables::SyncTable;
 use crate::error::StorageError;
 use crate::review_test_support::{
-    NOON_MS, account_owner, launch, make_flashcard, other_project, project, project_settings,
-    seeded_storage,
+    NOON_MS, account_owner, draft, launch, make_flashcard, other_project, project,
+    project_settings, rate, seeded_storage,
 };
 use crate::{OwnerId, Storage};
 
 fn exported(storage: &Storage, project_id: &ProjectId) -> Vec<SyncChange> {
-    storage.project_file_rows(&launch(), project_id).unwrap()
+    storage
+        .project_snapshot(&launch(), project_id)
+        .unwrap()
+        .rows
 }
 
 fn has_row(rows: &[SyncChange], table: SyncTable, key: &str) -> bool {
@@ -104,6 +111,62 @@ mod export {
 
 mod import {
     use super::*;
+
+    /// The rows of a project with a media file and a flashcard from the library of the server it was exported from.
+    fn library_project_file() -> Vec<PushedChange> {
+        let storage = seeded_storage();
+        let source = MediaFileSource::Library {
+            item_id: LibraryItemId("item-1".to_string()),
+        };
+        storage
+            .add_media_file(&project(), "Der Hund", &source)
+            .unwrap();
+        let id = FlashcardId(crate::new_row::generate_id());
+        storage
+            .create_library_flashcard(&project(), &id, &draft("Hund"))
+            .unwrap();
+        file_rows(exported(&storage, &project()))
+    }
+
+    #[test]
+    fn keeps_a_media_file_from_the_library_as_one() {
+        let storage = Storage::open_in_memory().unwrap();
+        import(&storage, &launch(), &library_project_file()).unwrap();
+        assert!(matches!(
+            storage.list_media_files(&project()).unwrap()[0].source,
+            MediaFileSource::Library { .. }
+        ));
+    }
+
+    #[test]
+    fn keeps_a_flashcard_from_the_library_as_one() {
+        let storage = Storage::open_in_memory().unwrap();
+        import(&storage, &launch(), &library_project_file()).unwrap();
+        assert!(storage.list_flashcards(&project()).unwrap()[0].is_from_library);
+    }
+
+    #[test]
+    fn brings_the_review_history() {
+        let source = seeded_storage();
+        let id = make_flashcard(&source, &project(), "Haus");
+        rate(&source, &id, ReviewRating::Good, NOON_MS);
+        let storage = Storage::open_in_memory().unwrap();
+        import(
+            &storage,
+            &launch(),
+            &file_rows(exported(&source, &project())),
+        )
+        .unwrap();
+        assert!(has_row(
+            &exported(&storage, &project()),
+            SyncTable::ReviewLog,
+            &exported(&source, &project())
+                .into_iter()
+                .find(|row| row.table == SyncTable::ReviewLog)
+                .unwrap()
+                .key
+        ));
+    }
 
     #[test]
     fn creates_the_project_in_an_empty_store() {
@@ -215,17 +278,60 @@ mod import {
 mod backed_up {
     use super::*;
 
+    fn through_seq(storage: &Storage) -> u64 {
+        storage
+            .project_snapshot(&launch(), &project())
+            .unwrap()
+            .through_seq
+    }
+
+    fn record_export(storage: &Storage) {
+        storage
+            .record_project_export(&project(), through_seq(storage), NOON_MS)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_change_made_while_the_file_was_being_saved_leaves_the_project_not_backed_up() {
+        let storage = seeded_storage();
+        let exported_through = through_seq(&storage);
+        make_flashcard(&storage, &project(), "Haus");
+        storage
+            .record_project_export(&project(), exported_through, NOON_MS)
+            .unwrap();
+        assert!(!storage.get_project(&project()).unwrap().is_backed_up);
+    }
+
+    #[test]
+    fn an_earlier_export_recorded_late_keeps_the_later_one() {
+        let storage = seeded_storage();
+        let earlier = through_seq(&storage);
+        make_flashcard(&storage, &project(), "Haus");
+        record_export(&storage);
+        storage
+            .record_project_export(&project(), earlier, NOON_MS)
+            .unwrap();
+        assert!(storage.get_project(&project()).unwrap().is_backed_up);
+    }
+
+    #[test]
+    fn an_export_of_an_unknown_project_is_not_recorded() {
+        let result =
+            seeded_storage().record_project_export(&ProjectId("missing".to_string()), 1, NOON_MS);
+        assert!(matches!(result, Err(StorageError::ProjectNotFound(_))));
+    }
+
     #[test]
     fn a_project_exported_and_unchanged_since_is_backed_up() {
         let storage = seeded_storage();
-        storage.record_project_export(&project(), NOON_MS).unwrap();
+        record_export(&storage);
         assert!(storage.get_project(&project()).unwrap().is_backed_up);
     }
 
     #[test]
     fn a_project_changed_after_its_export_is_not_backed_up() {
         let storage = seeded_storage();
-        storage.record_project_export(&project(), NOON_MS).unwrap();
+        record_export(&storage);
         make_flashcard(&storage, &project(), "Haus");
         assert!(!storage.get_project(&project()).unwrap().is_backed_up);
     }
@@ -233,7 +339,7 @@ mod backed_up {
     #[test]
     fn another_project_is_not_backed_up_by_the_export() {
         let storage = seeded_storage();
-        storage.record_project_export(&project(), NOON_MS).unwrap();
+        record_export(&storage);
         assert!(!storage.get_project(&other_project()).unwrap().is_backed_up);
     }
 }

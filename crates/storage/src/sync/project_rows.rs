@@ -6,10 +6,36 @@ use rusqlite::{Connection, params};
 use super::changes::{Entry, SyncChange, read_entry};
 use crate::error::StorageError;
 use crate::owners::OwnerId;
-use crate::stored_integer::to_stored_integer;
+use crate::projects::ensure_project_exists;
+use crate::stored_integer::{read_unsigned, to_stored_integer};
 
-/// The owner's rows of the project that are not deleted, each with its data, parents before children.
-pub fn project_file_rows(
+/// A project's current rows, and the change sequence up to which they hold its changes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectSnapshot {
+    /// The rows that are not deleted, each with its data, parents before children.
+    pub rows: Vec<SyncChange>,
+    pub through_seq: u64,
+}
+
+/// Reads the owner's project as a project file holds it.
+/// The sequence is read before the rows, so a change made in between leaves the project not backed up rather than wrongly so.
+pub fn project_snapshot(
+    conn: &Connection,
+    owner: &OwnerId,
+    project_id: &ProjectId,
+) -> Result<ProjectSnapshot, StorageError> {
+    let through_seq = conn.query_row(
+        "SELECT COALESCE(MAX(change_seq), 0) FROM sync_rows WHERE project_id = ?1",
+        params![project_id.0],
+        |row| read_unsigned(row, 0),
+    )?;
+    Ok(ProjectSnapshot {
+        rows: project_rows(conn, owner, project_id)?,
+        through_seq,
+    })
+}
+
+fn project_rows(
     conn: &Connection,
     owner: &OwnerId,
     project_id: &ProjectId,
@@ -28,18 +54,25 @@ pub fn project_file_rows(
     Ok(rows)
 }
 
-/// Records that the project, as it stands after its latest change, was saved to a project file at `now_ms`.
+/// Records that a project file saved at `now_ms` holds the project's changes up to `through_seq`.
 pub fn record_project_export(
     conn: &Connection,
     project_id: &ProjectId,
+    through_seq: u64,
     now_ms: u64,
 ) -> Result<(), StorageError> {
+    ensure_project_exists(conn, project_id)?;
     conn.execute(
         "INSERT INTO project_exports (project_id, exported_through_seq, exported_at_ms) \
-         VALUES (?1, (SELECT COALESCE(MAX(change_seq), 0) FROM sync_rows WHERE project_id = ?1), ?2) \
+         VALUES (?1, ?2, ?3) \
          ON CONFLICT (project_id) DO UPDATE SET \
-         exported_through_seq = excluded.exported_through_seq, exported_at_ms = excluded.exported_at_ms",
-        params![project_id.0, to_stored_integer(now_ms)],
+         exported_through_seq = MAX(exported_through_seq, excluded.exported_through_seq), \
+         exported_at_ms = excluded.exported_at_ms",
+        params![
+            project_id.0,
+            to_stored_integer(through_seq),
+            to_stored_integer(now_ms)
+        ],
     )?;
     Ok(())
 }

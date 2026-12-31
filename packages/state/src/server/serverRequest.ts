@@ -311,7 +311,7 @@ export type ServerRequest =
   | { kind: "liftReviewHold"; projectId: string; flashcardId: string }
   /**
    * Exports a project to a project file, saved at `savePath`, or handed back for download when it is null.
-   * `staged` tells that the path lies inside the app, from which the user keeps a copy; it is not sent.
+   * A `staged` file lies inside the app, and its delivery is recorded by `recordProjectExported` once the user keeps a copy.
    */
   | {
       kind: "exportProjectFile";
@@ -319,6 +319,8 @@ export type ServerRequest =
       savePath: string | null;
       staged: boolean;
     }
+  /** Records that the user kept a copy of a staged project file, which holds the project's changes up to `throughSeq`. */
+  | { kind: "recordProjectExported"; projectId: string; throughSeq: number }
   /** Imports a picked project file: the server reads one with a path, and a browser's file is sent as bytes. */
   | { kind: "importProjectFile"; file: PickedProjectFile };
 
@@ -412,6 +414,8 @@ export type ServerResponses = {
   // biome-ignore lint/suspicious/noConfusingVoidType: The endpoint answers with no data, which RTK Query types as void.
   liftReviewHold: void;
   exportProjectFile: ProjectFileExport;
+  // biome-ignore lint/suspicious/noConfusingVoidType: The endpoint answers with no data, which RTK Query types as void.
+  recordProjectExported: void;
   importProjectFile: ProjectFileImported;
 };
 

@@ -71,6 +71,7 @@ import type {
   PlaybackMethodResponse,
   PluginForm,
   Project,
+  ProjectExportedRequest,
   ProjectFileImported,
   ProjectSettings,
   ReviewAllowanceRequest,
@@ -1257,6 +1258,24 @@ export const backendApi = createApi({
         ],
       },
     ),
+    /** Records that the user kept a copy of a staged project file. The project then counts as backed up, unless it has changed since. */
+    recordProjectExported: build.mutation<
+      void,
+      { projectId: string; throughSeq: number }
+    >({
+      query: ({ projectId, throughSeq }) => ({
+        method: "POST",
+        path: `/projects/${projectId}/exported`,
+        body: {
+          kind: "json",
+          value: { through_seq: throughSeq } satisfies ProjectExportedRequest,
+        },
+      }),
+      invalidatesTags: (_result, _error, { projectId }) => [
+        "Projects",
+        { type: "Projects", id: projectId },
+      ],
+    }),
     /** Imports a picked project file, which may add a project or change any of an existing project's data. */
     importProjectFile: build.mutation<ProjectFileImported, PickedProjectFile>({
       queryFn: (file, api, _extraOptions, baseQuery) =>

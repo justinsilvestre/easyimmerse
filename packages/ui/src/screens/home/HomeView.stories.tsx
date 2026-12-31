@@ -42,7 +42,7 @@ export const WithBackupSuggestion: Story = {
   args: {
     suggestion: (
       <BackupNudgeCard
-        place={{ kind: "thisDevice", device: "computer" }}
+        place={{ kind: "thisDevice", device: "computer", isExported: false }}
         sign={{
           kind: "deviceOnly",
           platform: "desktop",

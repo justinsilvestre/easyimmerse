@@ -1,13 +1,14 @@
 import { combineUpdates } from "../app/combineUpdates.ts";
 import type { Feature } from "../app/feature.ts";
 import type { ServerCacheSlice } from "../server/cacheEntry.ts";
+import type { RunningProjectFileExport } from "./runningProjectFileExport.ts";
 import { updateProjectFileExport } from "./updateProjectFileExport.ts";
 import { updateProjectFileImport } from "./updateProjectFileImport.ts";
 
 /** The export of a project to a project file and the import of such a file, each of which lasts across screens while it runs. */
 export type ProjectFilesState = {
-  /** The project being exported, from the choice of where to save its file until the file is delivered; null while none is. */
-  exportingProjectId: string | null;
+  /** The export under way, from the choice of where to save the file until the file is delivered; null while none is. */
+  exporting: RunningProjectFileExport | null;
   /** Whether a project file is being imported, from the choice of the file until the server has imported it. */
   isImporting: boolean;
 };
@@ -16,13 +17,13 @@ const updateProjectFiles = combineUpdates<
   ProjectFilesState,
   [ServerCacheSlice]
 >({
-  exportingProjectId: updateProjectFileExport,
+  exporting: updateProjectFileExport,
   isImporting: updateProjectFileImport,
 });
 
 /** The export and import of project files, as a feature. The export reads the project's name from the server cache to name the file. */
 export const projectFilesFeature: Feature<ProjectFilesState, "backend"> = {
-  initialState: { exportingProjectId: null, isImporting: false },
+  initialState: { exporting: null, isImporting: false },
   update: (state, action, { backend }) =>
     updateProjectFiles(state, action, backend),
 };

@@ -119,7 +119,7 @@ pub fn rate(
     storage.answer_review(&project(), &request, at_ms).unwrap()
 }
 
-fn draft(word: &str) -> FlashcardDraft {
+pub fn draft(word: &str) -> FlashcardDraft {
     FlashcardDraft {
         media_file_id: None,
         cue_index: None,

@@ -133,6 +133,39 @@ mod export {
         assert_eq!(is_backed_up(&server).await, true);
     }
 
+    /// Exports the project to a staging path and returns the server's answer.
+    async fn stage(server: &TestServer) -> Value {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("German.easyimmerse-project");
+        server
+            .post_json(
+                &format!("/projects/{PROJECT}/export"),
+                &json!({ "save_path": path.to_str().unwrap(), "staged": true }),
+            )
+            .await
+            .json()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn leaves_the_project_not_backed_up_while_its_file_is_only_staged() {
+        let server = spawn_test_server(true).await;
+        stage(&server).await;
+        assert_eq!(is_backed_up(&server).await, false);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn marks_the_project_backed_up_once_a_copy_of_the_staged_file_is_kept() {
+        let server = spawn_test_server(true).await;
+        let staged = stage(&server).await;
+        server
+            .post_json(
+                &format!("/projects/{PROJECT}/exported"),
+                &json!({ "through_seq": staged["through_seq"] }),
+            )
+            .await;
+        assert_eq!(is_backed_up(&server).await, true);
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn leaves_the_project_not_backed_up_after_a_later_change() {
         let server = spawn_test_server(false).await;
@@ -189,6 +222,14 @@ mod import {
             .post_bytes("/projects/import", "application/json", b"garbage".to_vec())
             .await;
         assert_eq!(response.json()["code"], "invalid_project_file");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn names_the_code_of_a_file_that_is_too_new() {
+        let server = spawn_test_server(false).await;
+        let file = json!({ "format": "easyimmerse-project", "format_version": 2 });
+        let response = server.post_json("/projects/import", &file).await;
+        assert_eq!(response.json()["code"], "project_file_too_new");
     }
 }
 

@@ -37,16 +37,19 @@ export function updateProjectFileImport(
         projectFileRequestIds.import,
         "importProjectFile",
       )
-        ? importSettled(action.outcome)
+        ? importSettled(action.outcome, action.request.file.name)
         : updated(isImporting);
     default:
       return updated(isImporting);
   }
 }
 
-function importSettled(outcome: RequestOutcome<"importProjectFile">) {
+function importSettled(
+  outcome: RequestOutcome<"importProjectFile">,
+  fileName: string,
+) {
   if (isAborted(outcome)) return updated(false);
-  if (!outcome.ok) return updated(false, importFailedNotice(outcome.error));
+  if (!outcome.ok) return updated(false, importFailedNotice(fileName, outcome.error));
   const { project } = outcome.data;
   return updated(
     false,

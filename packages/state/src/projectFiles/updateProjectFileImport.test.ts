@@ -119,11 +119,38 @@ describe("updateProjectFileImport", () => {
         }),
       ),
     ).toEqual([
-      "This file could not be read as an easyImmerse project file: the file is not a project file: expected value",
+      "“Korean.easyimmerse-project” couldn't be imported. It isn't an easyImmerse project file, or it is damaged. Choose another file.",
     ]);
   });
 
-  it("says why any other import failed", () => {
+  it("says to update when a later version made the file", () => {
+    expect(
+      noticesAfter(
+        requested,
+        picked,
+        imported({
+          ok: false,
+          error: { status: 400, code: "project_file_too_new", message: "" },
+        }),
+      ),
+    ).toEqual([
+      "“Korean.easyimmerse-project” couldn't be imported. It was made by a later version of easyImmerse. Update easyImmerse, then import it again.",
+    ]);
+  });
+
+  it("says to try again when the cause is unknown", () => {
+    expect(
+      noticesAfter(
+        requested,
+        picked,
+        imported({ ok: false, error: { status: 500, message: "boom" } }),
+      ),
+    ).toEqual([
+      "“Korean.easyimmerse-project” couldn't be imported. Try again in a moment.",
+    ]);
+  });
+
+  it("says when the project belongs to another account", () => {
     expect(
       noticesAfter(
         requested,
@@ -138,7 +165,7 @@ describe("updateProjectFileImport", () => {
         }),
       ),
     ).toEqual([
-      "The project file could not be imported: the project belongs to another account on this server",
+      "“Korean.easyimmerse-project” couldn't be imported. Its project belongs to another account on this server. Log in to that account to import it.",
     ]);
   });
 

@@ -11,22 +11,36 @@ use easyimmerse_core::project_file::{
 };
 use easyimmerse_core::sync::SyncRow;
 use easyimmerse_storage::{OwnerId, PushedChange};
+use serde::Deserialize;
 
 use crate::anki_package_delivery::write_file_whole;
 use crate::auth::error_body::{ApiFailure, internal};
 use crate::file_download::{attachment_disposition, body_then, safe_file_name};
+use crate::media_copy_files::release_copies;
 use crate::now_ms::now_ms;
 use crate::routes::sync_changes::sync_row_of;
 use crate::state::AppState;
 
-/// The error code of a body that is not a project file this server can read.
+/// The error code of a body that is not a project file, or one that is damaged.
 pub const INVALID_PROJECT_FILE: &str = "invalid_project_file";
+
+/// The error code of a project file that a later version of easyImmerse wrote in a format this one does not read.
+const PROJECT_FILE_TOO_NEW: &str = "project_file_too_new";
 
 /// A project file as it is delivered: its contents written out, and the project it holds.
 pub struct WrittenProjectFile {
     pub project_id: ProjectId,
     pub file_name: String,
     pub bytes: Vec<u8>,
+    /// The change sequence up to which the file holds the project's changes.
+    pub through_seq: u64,
+}
+
+/// What every version of the format says first about a file, read before the rest, whose shape may differ between versions.
+#[derive(Deserialize)]
+struct FileHeader {
+    format: String,
+    format_version: u32,
 }
 
 /// Reads the owner's project into a project file, written as indented JSON so that two saves compare line by line.
@@ -35,11 +49,11 @@ pub async fn write_project_file(
     owner: OwnerId,
     project_id: ProjectId,
 ) -> Result<WrittenProjectFile, ApiFailure> {
-    let (project, rows) = state
+    let (project, snapshot) = state
         .with_storage(move |storage| {
             let project = storage.get_project(&project_id)?;
-            let rows = storage.project_file_rows(&owner, &project_id)?;
-            Ok((project, rows))
+            let snapshot = storage.project_snapshot(&owner, &project_id)?;
+            Ok((project, snapshot))
         })
         .await?;
     let file = ProjectFile {
@@ -49,13 +63,14 @@ pub async fn write_project_file(
         exported_at_ms: now_ms(),
         project_id: project.id.clone(),
         project_name: project.settings.name.clone(),
-        rows: rows.into_iter().map(sync_row_of).collect(),
+        rows: snapshot.rows.into_iter().map(sync_row_of).collect(),
     };
     let bytes = serde_json::to_vec_pretty(&file).map_err(|error| internal(error.to_string()))?;
     Ok(WrittenProjectFile {
         project_id: project.id,
         file_name: project_file_name(&project.settings.name),
         bytes,
+        through_seq: snapshot.through_seq,
     })
 }
 
@@ -64,11 +79,12 @@ pub fn project_file_name(project_name: &str) -> String {
     format!("{}.{PROJECT_FILE_EXTENSION}", safe_file_name(project_name))
 }
 
-/// Writes the file to the path and records the export, answering where it was saved.
+/// Writes the file to the path, answering where it was saved. The export is recorded unless the file is only `staged`.
 pub async fn save_project_file(
     state: &AppState,
     file: WrittenProjectFile,
     path: String,
+    staged: bool,
 ) -> Result<Response, ApiFailure> {
     write_file_whole(&path, &file.bytes)
         .await
@@ -79,8 +95,11 @@ pub async fn save_project_file(
                 format!("could not write the project file to {path:?}: {error}"),
             )
         })?;
-    record_export(state, file.project_id).await?;
-    Ok(Json(ProjectFileSaved { path }).into_response())
+    let through_seq = file.through_seq;
+    if !staged {
+        record_export(state, file.project_id, through_seq).await?;
+    }
+    Ok(Json(ProjectFileSaved { path, through_seq }).into_response())
 }
 
 /// Sends the file as the response body, and records the export once the body has been sent in full.
@@ -90,16 +109,23 @@ pub fn project_file_download(state: AppState, file: WrittenProjectFile) -> Respo
     headers.insert(CONTENT_DISPOSITION, attachment_disposition(&file.file_name));
     let project_id = file.project_id;
     let body = body_then(file.bytes, async move {
-        if let Err(failure) = record_export(&state, project_id).await {
+        if let Err(failure) = record_export(&state, project_id, file.through_seq).await {
             tracing::error!("could not record the export: {}", failure.error.message);
         }
     });
     (StatusCode::OK, headers, body).into_response()
 }
 
-async fn record_export(state: &AppState, project_id: ProjectId) -> Result<(), ApiFailure> {
+/// Records that a project file holds the project's changes up to `through_seq`.
+pub async fn record_export(
+    state: &AppState,
+    project_id: ProjectId,
+    through_seq: u64,
+) -> Result<(), ApiFailure> {
     state
-        .with_storage(move |storage| storage.record_project_export(&project_id, now_ms()))
+        .with_storage(move |storage| {
+            storage.record_project_export(&project_id, through_seq, now_ms())
+        })
         .await
 }
 
@@ -118,6 +144,8 @@ pub async fn import_project_file(
             Ok((import, storage.get_project(&project_id)?))
         })
         .await?;
+    // An imported media file whose choice to keep a copy was turned off has lost its copy here.
+    release_copies(state).await;
     Ok(ProjectFileImported {
         project,
         imported_rows: import.imported_rows,
@@ -125,23 +153,31 @@ pub async fn import_project_file(
     })
 }
 
-/// Reads a project file of the format and version this server writes; 400 `invalid_project_file` otherwise.
+/// Reads a project file of the format and version this server writes.
+/// 400 `project_file_too_new` for a later version, and `invalid_project_file` for anything else.
 fn parse_project_file(bytes: &[u8]) -> Result<ProjectFile, ApiFailure> {
-    let file: ProjectFile = serde_json::from_slice(bytes)
-        .map_err(|error| invalid_file(format!("the file is not a project file: {error}")))?;
-    if file.format != PROJECT_FILE_FORMAT {
+    let header: FileHeader = serde_json::from_slice(bytes).map_err(unreadable_file)?;
+    if header.format != PROJECT_FILE_FORMAT {
         return Err(invalid_file(format!(
             "the file's format is {:?}, not {PROJECT_FILE_FORMAT:?}",
-            file.format
+            header.format
         )));
     }
-    if file.format_version != PROJECT_FILE_FORMAT_VERSION {
-        return Err(invalid_file(format!(
-            "the file's format version is {}, and this server reads version {PROJECT_FILE_FORMAT_VERSION}",
-            file.format_version
-        )));
+    if header.format_version > PROJECT_FILE_FORMAT_VERSION {
+        return Err(ApiFailure::new(
+            StatusCode::BAD_REQUEST,
+            PROJECT_FILE_TOO_NEW,
+            format!(
+                "the file's format version is {}, and this server reads version {PROJECT_FILE_FORMAT_VERSION}",
+                header.format_version
+            ),
+        ));
     }
-    Ok(file)
+    serde_json::from_slice(bytes).map_err(unreadable_file)
+}
+
+fn unreadable_file(error: serde_json::Error) -> ApiFailure {
+    invalid_file(format!("the file is not a project file: {error}"))
 }
 
 fn pushed_change_of(row: SyncRow) -> PushedChange {
@@ -182,10 +218,10 @@ mod tests {
 
     #[test]
     fn refuses_a_later_format_version() {
-        let bytes = br#"{"format":"easyimmerse-project","format_version":2,"app_version":"0.1.0","exported_at_ms":0,"project_id":"p","project_name":"P","rows":[]}"#;
+        let bytes = br#"{"format":"easyimmerse-project","format_version":2,"shaped":"otherwise"}"#;
         assert_eq!(
             parse_project_file(bytes).unwrap_err().error.code,
-            INVALID_PROJECT_FILE
+            PROJECT_FILE_TOO_NEW
         );
     }
 }

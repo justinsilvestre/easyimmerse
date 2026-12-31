@@ -234,9 +234,14 @@ export const requestEndpoints = {
       { projectId, flashcardIds, savePath, marksExported, staged },
       { track: false },
     ),
-  exportProjectFile: ({ projectId, savePath }) =>
+  exportProjectFile: ({ projectId, savePath, staged }) =>
     backendApi.endpoints.exportProjectFile.initiate(
-      { projectId, savePath },
+      { projectId, savePath, staged },
+      { track: false },
+    ),
+  recordProjectExported: ({ projectId, throughSeq }) =>
+    backendApi.endpoints.recordProjectExported.initiate(
+      { projectId, throughSeq },
       { track: false },
     ),
   importProjectFile: ({ file }) =>

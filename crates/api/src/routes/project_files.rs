@@ -7,8 +7,8 @@ use axum::response::Response;
 use axum::{Extension, Json};
 use easyimmerse_core::project::ProjectId;
 use easyimmerse_core::project_file::{
-    ProjectFile, ProjectFileExportRequest, ProjectFileImportLocalRequest, ProjectFileImported,
-    ProjectFileSaved,
+    ProjectExportedRequest, ProjectFile, ProjectFileExportRequest, ProjectFileImportLocalRequest,
+    ProjectFileImported, ProjectFileSaved,
 };
 
 use crate::auth::error_body::{ApiError, ApiFailure};
@@ -16,7 +16,8 @@ use crate::auth::owner::Owner;
 use crate::auth::principal::Principal;
 use crate::local_path::{ensure_local_paths_allowed, resolve_local_path};
 use crate::project_file_transfer::{
-    import_project_file, project_file_download, save_project_file, write_project_file,
+    import_project_file, project_file_download, record_export, save_project_file,
+    write_project_file,
 };
 use crate::routes::anki_package::ensure_absolute;
 use crate::state::AppState;
@@ -26,7 +27,7 @@ const MAX_PROJECT_FILE_BYTES: usize = 512 * 1024 * 1024;
 
 /// Saves the project's settings, media file list, subtitle tracks, alignments, flashcards and review history as a project file.
 /// Media files themselves are left out. Once the file has been saved, or sent to the client in full,
-/// the project counts as backed up until it next changes.
+/// the project counts as backed up until it next changes; a staged file counts only once `recordProjectExported` is called.
 #[utoipa::path(
     post,
     path = "/projects/{id}/export",
@@ -61,9 +62,34 @@ pub async fn export_project_file(
     }
     let file = write_project_file(&state, principal.owner_id(), project_id).await?;
     match request.save_path {
-        Some(path) => save_project_file(&state, file, path).await,
+        Some(path) => save_project_file(&state, file, path, request.staged).await,
         None => Ok(project_file_download(state, file)),
     }
+}
+
+/// Records that the user kept a copy of a staged project file, so that the project counts as backed up unless it has changed since.
+#[utoipa::path(
+    post,
+    path = "/projects/{id}/exported",
+    tag = "projects",
+    operation_id = "recordProjectExported",
+    security(("bearer_token" = [])),
+    params(("id" = String, Path, description = "The project id")),
+    request_body = ProjectExportedRequest,
+    responses(
+        (status = 204, description = "The export was recorded"),
+        (status = 401, description = "Missing or invalid token", body = ApiError),
+        (status = 404, description = "No such project", body = ApiError),
+        (status = 421, description = "Unexpected Host header", body = ApiError),
+    ),
+)]
+pub async fn record_project_exported(
+    State(state): State<AppState>,
+    Path(project_id): Path<ProjectId>,
+    Json(request): Json<ProjectExportedRequest>,
+) -> Result<StatusCode, ApiFailure> {
+    record_export(&state, project_id, request.through_seq).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Imports a project file sent as the request body. The project keeps its id, so a file of a project this server
@@ -77,7 +103,7 @@ pub async fn export_project_file(
     request_body(content = ProjectFile, content_type = "application/json"),
     responses(
         (status = 200, description = "The project as it now stands, with what the import changed", body = ProjectFileImported),
-        (status = 400, description = "Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`)", body = ApiError),
+        (status = 400, description = "Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`)", body = ApiError),
         (status = 401, description = "Missing or invalid token", body = ApiError),
         (status = 409, description = "The project belongs to another account on this server (code `project_of_another_owner`)", body = ApiError),
         (status = 413, description = "The file is larger than 512 MiB", body = ApiError),
@@ -109,7 +135,7 @@ pub async fn import_project_file_body(
     request_body = ProjectFileImportLocalRequest,
     responses(
         (status = 200, description = "The project as it now stands, with what the import changed", body = ProjectFileImported),
-        (status = 400, description = "Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or a file that could not be read", body = ApiError),
+        (status = 400, description = "Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`), or a file that could not be read", body = ApiError),
         (status = 401, description = "Missing or invalid token", body = ApiError),
         (status = 403, description = "The token may not read local paths (code `local_paths_not_allowed`)", body = ApiError),
         (status = 404, description = "Nothing at the given path", body = ApiError),

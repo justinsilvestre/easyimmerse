@@ -38,6 +38,10 @@ pub struct ProjectFile {
 pub struct ProjectFileExportRequest {
     /// The absolute path to write the file to, on the server's machine. Null to receive the file in the response.
     pub save_path: Option<String>,
+    /// Whether the save path lies inside the app, from which the user has yet to keep a copy.
+    /// The project then counts as backed up only once `recordProjectExported` tells that a copy was kept.
+    #[serde(default)]
+    pub staged: bool,
 }
 
 /// Where the server wrote the project file.
@@ -45,6 +49,16 @@ pub struct ProjectFileExportRequest {
 #[ts(export)]
 pub struct ProjectFileSaved {
     pub path: String,
+    /// The server's change sequence up to which the file holds the project's changes.
+    pub through_seq: u64,
+}
+
+/// That the user kept a copy of a staged project file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
+#[ts(export)]
+pub struct ProjectExportedRequest {
+    /// The `through_seq` the server answered when it staged the file, so that a change made since leaves the project not backed up.
+    pub through_seq: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]

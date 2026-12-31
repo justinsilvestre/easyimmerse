@@ -4,9 +4,10 @@ import type { PickedProjectFile } from "../platform/effects.ts";
 /** The extension of a project file, with its dot, as file pickers take it. */
 export const projectFileExtension = ".easyimmerse-project";
 
-/** The ids of the export and the import of a project file, of which one each runs at a time. */
+/** The ids of the export of a project file, of the record that a copy of it was kept, and of the import, of which one each runs at a time. */
 export const projectFileRequestIds = {
   export: "projectFile/export",
+  exported: "projectFile/exported",
   import: "projectFile/import",
 };
 
@@ -29,6 +30,15 @@ export function exportProjectFile(
     type: "sendRequest",
     id: projectFileRequestIds.export,
     request: { kind: "exportProjectFile", projectId, savePath, staged },
+  } satisfies Effect;
+}
+
+/** Records that the user kept a copy of a staged project file, which holds the project's changes up to `throughSeq`. */
+export function recordProjectExported(projectId: string, throughSeq: number) {
+  return {
+    type: "sendRequest",
+    id: projectFileRequestIds.exported,
+    request: { kind: "recordProjectExported", projectId, throughSeq },
   } satisfies Effect;
 }
 

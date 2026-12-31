@@ -4,7 +4,7 @@ import type { RootState } from "../app/createAppStore.ts";
 export const selectIsExportingProject = (
   root: Pick<RootState, "app">,
   projectId: string,
-) => root.app.projectFiles.exportingProjectId === projectId;
+) => root.app.projectFiles.exporting?.projectId === projectId;
 
 /** Tells whether a project file is being imported. */
 export const selectIsImportingProject = (root: Pick<RootState, "app">) =>

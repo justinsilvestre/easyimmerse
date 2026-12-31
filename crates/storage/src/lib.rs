@@ -57,6 +57,7 @@ pub use sync::conflict_descriptions::RowNames;
 pub use sync::conflicts::NewConflict;
 pub use sync::inbox::{AppliedInbox, PulledRow};
 pub use sync::project_import::ProjectImport;
+pub use sync::project_rows::ProjectSnapshot;
 pub use sync::push_answers::{AnsweredPush, PushAnswer};
 pub use sync::remotes::{NewRemote, RemoteKind, StoredRemote};
 pub use sync::tables::SyncTable;
@@ -894,23 +895,26 @@ impl Storage {
         self.write(|conn| sync::apply_pushed::apply_pushed_batch(conn, owner, rows, now_ms))
     }
 
-    /// The owner's rows of the project that are not deleted, each with its data, parents before children.
-    pub fn project_file_rows(
+    /// Reads the owner's project as a project file holds it: its rows that are not deleted, and how far its changes go.
+    pub fn project_snapshot(
         &self,
         owner: &OwnerId,
         project_id: &ProjectId,
-    ) -> Result<Vec<SyncChange>, StorageError> {
-        self.read(|conn| sync::project_rows::project_file_rows(conn, owner, project_id))
+    ) -> Result<ProjectSnapshot, StorageError> {
+        self.read(|conn| sync::project_rows::project_snapshot(conn, owner, project_id))
     }
 
-    /// Records that the project, as it stands after its latest change, was saved to a project file,
-    /// which counts it as backed up until it next changes.
+    /// Records that a project file holds the project's changes up to `through_seq`,
+    /// which counts it as backed up unless it has changed since.
     pub fn record_project_export(
         &self,
         project_id: &ProjectId,
+        through_seq: u64,
         now_ms: u64,
     ) -> Result<(), StorageError> {
-        self.write(|conn| sync::project_rows::record_project_export(conn, project_id, now_ms))
+        self.write(|conn| {
+            sync::project_rows::record_project_export(conn, project_id, through_seq, now_ms)
+        })
     }
 
     /// Applies the rows of a project file as the owner's, all or none.

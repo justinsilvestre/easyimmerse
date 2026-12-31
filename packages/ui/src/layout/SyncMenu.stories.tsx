@@ -48,6 +48,12 @@ const linkedIn = (state: SyncLinkState) =>
     "GET /sync/status": fixtureSyncStatus({ ...fixtureSyncLink, state }),
   });
 
+/** A built-in server linked to no remote, whose projects were all exported to project files since they last changed. */
+const everyProjectExported = createFakeBackendClient({
+  ...fixtureResponses,
+  "GET /projects": { projects: [{ ...fixtureProject, is_backed_up: true }] },
+});
+
 /** A built-in server whose link to the easyImmerse cloud last backed everything up two minutes ago. */
 const backedUpToCloud = createFakeBackendClient({
   ...fixtureResponses,
@@ -157,6 +163,17 @@ export const DeviceOnlyMobile: Story = {
 export const DeviceOnlyWithoutOfficialServer: Story = {
   parameters: {
     appStore: { client: notBackedUp, server: builtInServer("desktop") },
+  },
+};
+
+/** Kept only on this computer's server, but every project was exported to a project file since it last changed. */
+export const EveryProjectExported: Story = {
+  parameters: {
+    appStore: {
+      client: everyProjectExported,
+      server: builtInServer("desktop"),
+      cloudUrl: "https://cloud.example.org",
+    },
   },
 };
 

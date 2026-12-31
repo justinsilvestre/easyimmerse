@@ -5,6 +5,7 @@ import { stateAfterWithCache } from "../app/stateAfter.ts";
 import { exampleProject } from "../server/exampleProject.ts";
 import { serverCacheWith } from "../server/serverCacheWith.ts";
 import type { RequestOutcome } from "../server/serverRequest.ts";
+import type { RunningProjectFileExport } from "./runningProjectFileExport.ts";
 import { updateProjectFileExport } from "./updateProjectFileExport.ts";
 
 const backend = serverCacheWith("getProject", "p1", exampleProject("p1"));
@@ -17,13 +18,17 @@ const exported = (
   request = exportRequest("/files/Korean.easyimmerse-project"),
 ) => actions.requestSettled("projectFile/export", request, outcome);
 
-const failure = { status: 400, message: "the disk is full" } as const;
+const failure = {
+  status: 400,
+  code: "save_failed",
+  message: "the disk is full",
+} as const;
 
 const downloadedBytes = new Uint8Array([123, 125]);
 
-/** The id of the project being exported after the given actions, starting from none. */
+/** The export under way after the given actions, starting from none. */
 const exportingAfter = (...actions: AppAction[]) =>
-  actions.reduce<string | null>(
+  actions.reduce<RunningProjectFileExport | null>(
     (exporting, action) =>
       updateProjectFileExport(exporting, action, backend)[0],
     null,
@@ -53,12 +58,45 @@ const staged = actions.projectExportPathPicked({
 const stagedExported = exported(
   {
     ok: true,
-    data: { kind: "saved", path: "/cache/Korean.easyimmerse-project" },
+    data: {
+      kind: "saved",
+      path: "/cache/Korean.easyimmerse-project",
+      through_seq: 9,
+    },
   },
   exportRequest("/cache/Korean.easyimmerse-project", true),
 );
 
+const notSaved =
+  "“Korean” couldn't be exported. The file couldn't be saved in the place you chose. Check that there is enough space, or choose another place.";
+
 describe("updateProjectFileExport", () => {
+  it("records the export once the user keeps a copy", () => {
+    expect(
+      effectsOf(
+        actions.projectExportCopyFinished({ kind: "saved" }),
+        requested,
+        staged,
+        stagedExported,
+      ),
+    ).toContainEqual({
+      type: "sendRequest",
+      id: "projectFile/exported",
+      request: { kind: "recordProjectExported", projectId: "p1", throughSeq: 9 },
+    });
+  });
+
+  it("records nothing when the user cancels keeping a copy", () => {
+    expect(
+      effectsOf(
+        actions.projectExportCopyFinished({ kind: "cancelled" }),
+        requested,
+        staged,
+        stagedExported,
+      ),
+    ).toEqual([]);
+  });
+
   it("asks where to save a file named after the project", () => {
     expect(effectsOf(requested)).toEqual([
       {
@@ -69,7 +107,7 @@ describe("updateProjectFileExport", () => {
   });
 
   it("marks the project as being exported once asked", () => {
-    expect(exportingAfter(requested)).toBe("p1");
+    expect(exportingAfter(requested)?.projectId).toBe("p1");
   });
 
   it("asks for no second path while an export is under way", () => {
@@ -129,7 +167,7 @@ describe("updateProjectFileExport", () => {
       exportingAfter(
         requested,
         picked,
-        exported({ ok: true, data: { kind: "saved", path: "/files/K" } }),
+        exported({ ok: true, data: { kind: "saved", path: "/files/K", through_seq: 9 } }),
       ),
     ).toBeNull();
   });
@@ -139,7 +177,7 @@ describe("updateProjectFileExport", () => {
       noticesAfter(
         requested,
         picked,
-        exported({ ok: true, data: { kind: "saved", path: "/files/K" } }),
+        exported({ ok: true, data: { kind: "saved", path: "/files/K", through_seq: 9 } }),
       ),
     ).toEqual(["Exported the project file."]);
   });
@@ -171,7 +209,7 @@ describe("updateProjectFileExport", () => {
   it("says why the export failed", () => {
     expect(
       noticesAfter(requested, picked, exported({ ok: false, error: failure })),
-    ).toEqual(["The project file could not be exported: the disk is full"]);
+    ).toEqual([notSaved]);
   });
 
   it("ends once the export fails", () => {
@@ -195,7 +233,9 @@ describe("updateProjectFileExport", () => {
   });
 
   it("stays under way while the user chooses where to keep a copy", () => {
-    expect(exportingAfter(requested, staged, stagedExported)).toBe("p1");
+    expect(
+      exportingAfter(requested, staged, stagedExported)?.projectId,
+    ).toBe("p1");
   });
 
   it("says the file was exported once the user keeps a copy", () => {
@@ -228,7 +268,7 @@ describe("updateProjectFileExport", () => {
         stagedExported,
         actions.projectExportCopyFailed("no space left"),
       ),
-    ).toEqual(["The project file could not be exported: no space left"]);
+    ).toEqual([notSaved]);
   });
 
   it("ends once keeping a copy ends", () => {

@@ -7,8 +7,12 @@ import { selectSyncStatus } from "../sync/syncSelectors.ts";
 
 /** Where the person's work is kept, as the Sync button shows it. */
 export type SyncPlace =
-  /** Only on this device: in this browser, or on the native app's built-in server. */
-  | { kind: "thisDevice"; device: "browser" | "computer" | "mobile" }
+  /** On this device: in this browser, or on the native app's built-in server. `isExported` tells that every project was exported to a project file since it last changed. */
+  | {
+      kind: "thisDevice";
+      device: "browser" | "computer" | "mobile";
+      isExported: boolean;
+    }
   /** On a server the app is logged in to, itself or through its built-in server, which last backed the work up at `lastBackedUpMs` if it says. */
   | { kind: "server"; serverName: string; lastBackedUpMs: number | null }
   /** On a desktop app this app is paired with over the local network, whose server is at `serverUrl`, or `host` as the copy names it, on the computer named `deviceName` if the server says. */
@@ -28,7 +32,8 @@ export type SyncPlace =
  */
 export function selectSyncPlace(root: RootState): SyncPlace {
   const { config, cloudUrl } = root.app.server;
-  if (config === null) return { kind: "thisDevice", device: "browser" };
+  if (config === null) 
+    return { kind: "thisDevice", device: "browser", isExported: false };
   if (config.bundledIn !== undefined) return builtInPlace(root, config);
   if (isLaunchHolder(root))
     return {
@@ -51,12 +56,20 @@ function builtInPlace(root: RootState, config: ServerConfig): SyncPlace {
     return {
       kind: "thisDevice",
       device: config.bundledIn === "mobile" ? "mobile" : "computer",
+      isExported: isEveryProjectBackedUp(root),
     };
   return {
     kind: "server",
     serverName: serverNameOf(link.server_url, root.app.server.cloudUrl),
     lastBackedUpMs: link.last_synced_at_ms,
   };
+}
+
+/** Tells whether there are projects and all are backed up, which without a link to a remote only their project files can do. */
+function isEveryProjectBackedUp({ backend }: RootState): boolean {
+  const projects =
+    cacheEntry(backend, "listProjects", undefined)?.data?.projects ?? [];
+  return projects.length > 0 && projects.every((project) => project.is_backed_up);
 }
 
 function isLaunchHolder({ backend }: RootState): boolean {

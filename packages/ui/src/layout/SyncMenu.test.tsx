@@ -198,7 +198,7 @@ describe("SyncMenu", () => {
       await openMenu("Saved only on this computer");
       expect(
         await screen.findByText(
-          "Your work is currently being stored only on this computer. If the computer is lost or its disk fails, you may lose all your work. Log in to an easyImmerse server to back it up there.",
+          "Your work is currently being stored only on this computer. If the computer is lost or its disk fails, you may lose all your work. Log in to an easyImmerse server to back it up there, or export each project to a file from its own screen.",
         ),
       ).toBeDefined();
     });

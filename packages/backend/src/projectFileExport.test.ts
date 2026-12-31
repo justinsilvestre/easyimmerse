@@ -27,7 +27,7 @@ const unusedServer = async (): Promise<never> => {
 function download(respond: () => Response = fileResponse) {
   const { calls, serverFetch } = createRecordingFetch(respond);
   const exported = exportProjectFile(
-    { projectId: "p1", savePath: null },
+    { projectId: "p1", savePath: null, staged: false },
     { server: unusedServer, serverFetch },
   );
   return { calls, exported };
@@ -37,11 +37,17 @@ function download(respond: () => Response = fileResponse) {
 async function save() {
   const requests: BackendRequest[] = [];
   const exported = await exportProjectFile(
-    { projectId: "p1", savePath: "/files/Korean.easyimmerse-project" },
+    {
+      projectId: "p1",
+      savePath: "/files/Korean.easyimmerse-project",
+      staged: false,
+    },
     {
       server: async (request) => {
         requests.push(request);
-        return { data: { path: "/files/Korean.easyimmerse-project" } };
+        return {
+          data: { path: "/files/Korean.easyimmerse-project", through_seq: 9 },
+        };
       },
       serverFetch: null,
     },
@@ -55,7 +61,7 @@ describe("exportProjectFile", () => {
     await exported;
     expect(calls[0]).toMatchObject({
       path: "/projects/p1/export",
-      init: { method: "POST", body: JSON.stringify({ save_path: null }) },
+      init: { method: "POST", body: JSON.stringify({ save_path: null, staged: false }) },
     });
   });
 
@@ -83,7 +89,7 @@ describe("exportProjectFile", () => {
 
   it("needs a server to download from", async () => {
     const exported = await exportProjectFile(
-      { projectId: "p1", savePath: null },
+      { projectId: "p1", savePath: null, staged: false },
       { server: unusedServer, serverFetch: null },
     );
     expect(exported).toMatchObject({ error: { status: "OFFLINE" } });
@@ -97,16 +103,23 @@ describe("exportProjectFile", () => {
         path: "/projects/p1/export",
         body: {
           kind: "json",
-          value: { save_path: "/files/Korean.easyimmerse-project" },
+          value: {
+            save_path: "/files/Korean.easyimmerse-project",
+            staged: false,
+          },
         },
       },
     ]);
   });
 
-  it("tells where the server wrote the file", async () => {
+  it("tells where the server wrote the file, and up to which change", async () => {
     const { exported } = await save();
     expect(exported).toEqual({
-      data: { kind: "saved", path: "/files/Korean.easyimmerse-project" },
+      data: {
+        kind: "saved",
+        path: "/files/Korean.easyimmerse-project",
+        through_seq: 9,
+      },
     });
   });
 });
