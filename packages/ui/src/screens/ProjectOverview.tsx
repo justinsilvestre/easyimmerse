@@ -13,6 +13,7 @@ import {
   selectAnkiExport,
   selectFlashcardSync,
   selectIsAnkiConnectSetupOpen,
+  selectIsExportingProject,
   selectMediaImport,
 } from "@easyimmerse/state";
 import type { Project } from "@easyimmerse/types";
@@ -50,6 +51,9 @@ export function ProjectOverview({
   const importMedia = useAppSelector(selectMediaImport);
   const ankiExport = useAppSelector(selectAnkiExport);
   const isAnkiConnectSetupOpen = useAppSelector(selectIsAnkiConnectSetupOpen);
+  const isExportingFile = useAppSelector((state) =>
+    selectIsExportingProject(state, project.id),
+  );
   const flashcardSync = useAppSelector((state) =>
     selectFlashcardSync(state, project.id),
   );
@@ -64,8 +68,10 @@ export function ProjectOverview({
   return (
     <ProjectView
       name={settings.name}
+      isExportingFile={isExportingFile}
       onBack={onBack}
       onEditSettings={onEditSettings}
+      onExportFile={() => dispatch(actions.projectExportRequested(project.id))}
     >
       {dictionaries && (
         <DictionaryStatus

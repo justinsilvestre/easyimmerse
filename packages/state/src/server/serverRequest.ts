@@ -27,6 +27,7 @@ import type {
   PlaybackMethodResponse,
   PluginForm,
   Project,
+  ProjectFileImported,
   ProjectSettings,
   ReviewAnswerResponse,
   ReviewAnswerUndone,
@@ -62,7 +63,9 @@ import type {
 import type {
   PickedDictionaryFile,
   PickedMediaFile,
+  PickedProjectFile,
 } from "../platform/effects.ts";
+import type { ProjectFileExport } from "../projectFiles/projectFileExport.ts";
 import type { AccountVia } from "./serverSelectors.ts";
 
 /** A request to the server that an update may send, one member per endpoint an update needs. */
@@ -277,7 +280,19 @@ export type ServerRequest =
       hold: ReviewHoldKind;
     }
   /** Brings a card back into the review, as unburying or unsuspending it does. */
-  | { kind: "liftReviewHold"; projectId: string; flashcardId: string };
+  | { kind: "liftReviewHold"; projectId: string; flashcardId: string }
+  /**
+   * Exports a project to a project file, saved at `savePath`, or handed back for download when it is null.
+   * `staged` tells that the path lies inside the app, from which the user keeps a copy; it is not sent.
+   */
+  | {
+      kind: "exportProjectFile";
+      projectId: string;
+      savePath: string | null;
+      staged: boolean;
+    }
+  /** Imports a picked project file: the server reads one with a path, and a browser's file is sent as bytes. */
+  | { kind: "importProjectFile"; file: PickedProjectFile };
 
 /** The kind of a server request. */
 export type ServerRequestKind = ServerRequest["kind"];
@@ -362,6 +377,8 @@ export type ServerResponses = {
   holdReviewCard: void;
   // biome-ignore lint/suspicious/noConfusingVoidType: The endpoint answers with no data, which RTK Query types as void.
   liftReviewHold: void;
+  exportProjectFile: ProjectFileExport;
+  importProjectFile: ProjectFileImported;
 };
 
 /** Why a request failed: an HTTP status, or a marker for a request that never reached a server, was aborted, or ended without data. */

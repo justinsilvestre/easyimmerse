@@ -213,6 +213,13 @@ export const requestEndpoints = {
       { projectId, flashcardIds, savePath, marksExported, staged },
       { track: false },
     ),
+  exportProjectFile: ({ projectId, savePath }) =>
+    backendApi.endpoints.exportProjectFile.initiate(
+      { projectId, savePath },
+      { track: false },
+    ),
+  importProjectFile: ({ file }) =>
+    backendApi.endpoints.importProjectFile.initiate(file, { track: false }),
   recordAnkiExported: ({ projectId, flashcardIds, marksExported, readAtMs }) =>
     backendApi.endpoints.recordAnkiExported.initiate(
       { projectId, flashcardIds, marksExported, readAtMs },

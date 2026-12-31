@@ -43,7 +43,7 @@ impl BuiltPackage {
 
 /// Writes the bytes to the path through a sibling `.part` file, so that a failed write leaves no truncated package
 /// and does not destroy a package already at the path.
-async fn write_file_whole(path: &str, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) async fn write_file_whole(path: &str, bytes: &[u8]) -> std::io::Result<()> {
     let partial = format!("{path}.part");
     tokio::fs::write(&partial, bytes).await?;
     if let Err(error) = tokio::fs::rename(&partial, path).await {

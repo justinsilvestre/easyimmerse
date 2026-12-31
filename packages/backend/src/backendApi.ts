@@ -9,6 +9,8 @@ import type {
   AnkiPackageExport,
   AnkiSendOutcome,
   PickedDictionaryFile,
+  PickedProjectFile,
+  ProjectFileExport,
 } from "@easyimmerse/state";
 import { actions, cacheKey, serverCachePath } from "@easyimmerse/state";
 import type {
@@ -58,6 +60,7 @@ import type {
   PlaybackMethodResponse,
   PluginForm,
   Project,
+  ProjectFileImported,
   ProjectSettings,
   ReviewAllowanceRequest,
   ReviewAnswerRequest,
@@ -119,6 +122,11 @@ import {
   importPickedDictionary,
   previewPickedDictionaryTable,
 } from "./pickedDictionary.ts";
+import {
+  exportProjectFile,
+  type ProjectFileExportArgs,
+} from "./projectFileExport.ts";
+import { importPickedProjectFile } from "./projectFileImport.ts";
 import type { PickedFile } from "./readPickedFile.ts";
 import {
   type AnkiSendArgs,
@@ -1111,6 +1119,31 @@ export const backendApi = createApi({
           );
       },
       invalidatesTags: ["Projects"],
+    }),
+    /** Exports a project to a project file, written by the server at a path or handed back for download. The project then counts as backed up. */
+    exportProjectFile: build.mutation<ProjectFileExport, ProjectFileExportArgs>(
+      {
+        queryFn: (args, api, _extraOptions, baseQuery) =>
+          exportProjectFile(args, {
+            server: serverQueryOf(baseQuery),
+            serverFetch: (api.extra as BackendThunkExtra).serverFetch,
+            signal: api.signal,
+          }),
+        invalidatesTags: (_result, _error, { projectId }) => [
+          "Projects",
+          { type: "Projects", id: projectId },
+        ],
+      },
+    ),
+    /** Imports a picked project file, which may add a project or change any of an existing project's data. */
+    importProjectFile: build.mutation<ProjectFileImported, PickedProjectFile>({
+      queryFn: (file, api, _extraOptions, baseQuery) =>
+        importPickedProjectFile(file, {
+          server: serverQueryOf(baseQuery),
+          browserFileRegistry: (api.extra as BackendThunkExtra)
+            .browserFileRegistry,
+        }),
+      invalidatesTags: pulledDataTags,
     }),
     /** The open-source license notices. They are megabytes of text, so the entry goes as soon as no page shows them. */
     licenseNotices: build.query<LicenseNoticeGroup[], void>({

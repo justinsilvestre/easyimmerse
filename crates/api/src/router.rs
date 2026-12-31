@@ -21,9 +21,10 @@ use crate::routes::{
     dictionaries, dictionary_batch_lookup, dictionary_imports, dictionary_lookup, dictionary_media,
     documents, email_confirmation, flashcards, health, local_dictionaries, media,
     media_availability, media_clip, media_frame, media_import, media_playback_method, media_stream,
-    media_tracks, media_waveform, openapi, pairing, password_reset, plugins, preferences, projects,
-    review, sessions, source_form, storage_status, stored_copies, stored_copy_fetch, subtitles,
-    sync_changes, sync_device_side, sync_dictionaries, timed_text, users,
+    media_tracks, media_waveform, openapi, pairing, password_reset, plugins, preferences,
+    project_files, projects, review, sessions, source_form, storage_status, stored_copies,
+    stored_copy_fetch, subtitles, sync_changes, sync_device_side, sync_dictionaries, timed_text,
+    users,
 };
 use crate::state::AppState;
 use crate::sync::proxy::forward_to_remote;
@@ -101,6 +102,9 @@ fn protected_routes() -> OpenApiRouter<AppState> {
             projects::delete_project
         ))
         .routes(routes!(projects::mark_project_opened))
+        .routes(routes!(project_files::export_project_file))
+        .routes(routes!(project_files::import_project_file_body))
+        .routes(routes!(project_files::import_project_file_local))
         .routes(routes!(
             flashcards::list_flashcards,
             flashcards::create_flashcard

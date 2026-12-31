@@ -10,7 +10,8 @@ use crate::stored_integer::{read_json, read_unsigned, to_stored_integer};
 
 /// The project columns followed by the counts and the backed-up flag, as every project query selects them.
 /// Cards the user set aside from the review, as the database's clock finds them, are not counted.
-/// A launch owner's project is backed up when a remote of the owner holds every change up to the project's latest.
+/// A launch owner's project is backed up when a remote of the owner holds every change up to the project's latest,
+/// or when it was saved to a project file after its latest change.
 const PROJECT_COLUMNS: &str = "p.id, p.name, p.target_language, p.translation_language, \
      p.flashcard_fields_json, p.default_tags_json, p.tags_media_name, p.fills_audio_with_tts, \
      p.flashcard_front_fields_json, p.lists_anki_deletions, p.created_at_ms, p.last_opened_at_ms, \
@@ -24,7 +25,10 @@ const PROJECT_COLUMNS: &str = "p.id, p.name, p.target_language, p.translation_la
      p.owner_id <> 'launch' \
       OR COALESCE((SELECT MAX(s.change_seq) FROM sync_rows s WHERE s.project_id = p.id), 0) \
       <= COALESCE((SELECT MAX(r.pushed_through_seq) FROM sync_remotes r \
-      WHERE r.owner_id = p.owner_id), -1)";
+      WHERE r.owner_id = p.owner_id), -1) \
+     OR COALESCE((SELECT MAX(s.change_seq) FROM sync_rows s WHERE s.project_id = p.id), 0) \
+      <= COALESCE((SELECT e.exported_through_seq FROM project_exports e \
+      WHERE e.project_id = p.id), -1)";
 
 /// The preference under which seeding records the ids it gave the placeholder projects, as a JSON array.
 pub const PLACEHOLDER_PROJECTS_PREFERENCE: &str = "placeholder_projects";

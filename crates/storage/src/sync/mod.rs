@@ -11,6 +11,8 @@ pub mod conflicts;
 pub mod dictionary_rows;
 pub mod inbox;
 pub mod plain_keys;
+pub mod project_import;
+pub mod project_rows;
 mod pulled_rows;
 pub mod push_answers;
 pub mod remote_copies;
@@ -23,6 +25,8 @@ mod conflict_descriptions_tests;
 mod dictionary_rows_tests;
 #[cfg(test)]
 mod inbox_tests;
+#[cfg(test)]
+mod project_file_tests;
 #[cfg(test)]
 mod push_answers_tests;
 #[cfg(test)]

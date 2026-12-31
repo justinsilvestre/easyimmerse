@@ -1,7 +1,9 @@
 //! Applying the rows that a device pushes to this server: the remote side of a sync.
 //! Of two changes made to a row at once, the one with the later modification time is kept.
 
-use rusqlite::{Connection, ErrorCode, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{
+    Connection, ErrorCode, OptionalExtension, Transaction, TransactionBehavior, params,
+};
 use serde_json::Value;
 
 use super::changes::{SyncChange, change_of};
@@ -81,6 +83,19 @@ pub fn apply_pushed_batch(
     now_ms: u64,
 ) -> Result<Vec<PushVerdict>, StorageError> {
     let mut transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let verdicts = apply_pushed_rows(&mut transaction, owner, rows, now_ms)?;
+    transaction.commit()?;
+    Ok(verdicts)
+}
+
+/// Applies the pushed rows as the owner's inside the transaction, and answers each in order.
+/// A rejected row leaves nothing behind; the caller commits or rolls back the rest.
+pub(crate) fn apply_pushed_rows(
+    transaction: &mut Transaction,
+    owner: &OwnerId,
+    rows: &[PushedChange],
+    now_ms: u64,
+) -> Result<Vec<PushVerdict>, StorageError> {
     transaction.execute_batch("PRAGMA defer_foreign_keys = ON")?;
     let mut verdicts = Vec::with_capacity(rows.len());
     for (index, row) in rows.iter().enumerate() {
@@ -96,7 +111,6 @@ pub fn apply_pushed_batch(
         }
         verdicts.push(verdict);
     }
-    transaction.commit()?;
     Ok(verdicts)
 }
 

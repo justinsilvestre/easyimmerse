@@ -77,6 +77,27 @@ describe("ProjectScreen", () => {
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeDefined();
   });
 
+  it("asks where to save a project file named after the project when Export project file is clicked", async () => {
+    const { effects } = renderProject();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Export project file" }),
+    );
+    expect(effects.calls).toContainEqual({
+      type: "pickSavePath",
+      suggestedFileName: "Alpha.easyimmerse-project",
+    });
+  });
+
+  it("shows the export as under way until the file is saved", async () => {
+    renderProject();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Export project file" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Exporting project file…" }),
+    ).toHaveProperty("disabled", true);
+  });
+
   it("offers to set up dictionaries when none covers the project's languages", async () => {
     renderProject();
     expect(

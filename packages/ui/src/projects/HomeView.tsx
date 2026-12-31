@@ -1,5 +1,5 @@
 import type { Project, ReviewCounts } from "@easyimmerse/types";
-import { BookOpen, FolderOpen, Plus } from "lucide-react";
+import { BookOpen, FileUp, FolderOpen, Plus } from "lucide-react";
 import { Button } from "../components/Button.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { HelpLink } from "../components/HelpLink.tsx";
@@ -10,14 +10,16 @@ import { ProjectCard, ProjectCardSkeleton } from "./ProjectCard.tsx";
 /** How the project list is coming along: `offline` means no server answers, so only local work can continue. */
 export type ProjectListStatus = "loading" | "ready" | "failed" | "offline";
 
-/** The home screen: the recent projects, most recently opened first, and the way to a new one. */
+/** The home screen: the recent projects, most recently opened first, the way to a new one, and the import of a project file. */
 export function HomeView({
   status,
   projects,
   reviewCounts,
+  isImportingFile,
   onOpenProject,
   onReviewProject,
   onCreateProject,
+  onImportFile,
   onContinueOffline,
   onOpenDictionaries,
 }: {
@@ -25,10 +27,13 @@ export function HomeView({
   projects: readonly Project[];
   /** What waits in each project's review today. A project left out shows no way to review it. */
   reviewCounts: readonly ReviewCounts[];
+  /** Whether a project file is being imported, from the choice of the file until the project opens. */
+  isImportingFile: boolean;
   onOpenProject: (projectId: string) => void;
   /** Opens a project's review directly, without its screen. */
   onReviewProject: (projectId: string) => void;
   onCreateProject: () => void;
+  onImportFile: () => void;
   onContinueOffline: () => void;
   onOpenDictionaries: () => void;
 }) {
@@ -50,12 +55,26 @@ export function HomeView({
     >
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-semibold">Projects</h1>
-        {projects.length > 0 && (
-          <Button variant="primary" onClick={onCreateProject}>
-            <Plus className="size-4" aria-hidden />
-            New project
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {status === "ready" && (
+            <Button
+              variant="subtle"
+              disabled={isImportingFile}
+              onClick={onImportFile}
+            >
+              <FileUp className="size-4" aria-hidden />
+              {isImportingFile
+                ? "Importing project file…"
+                : "Import project file"}
+            </Button>
+          )}
+          {projects.length > 0 && (
+            <Button variant="primary" onClick={onCreateProject}>
+              <Plus className="size-4" aria-hidden />
+              New project
+            </Button>
+          )}
+        </div>
       </div>
       <Projects
         status={status}

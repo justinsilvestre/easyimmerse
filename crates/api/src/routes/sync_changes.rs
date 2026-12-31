@@ -160,7 +160,7 @@ fn bad_query(message: impl Into<String>) -> ApiFailure {
     ApiFailure::new(StatusCode::BAD_REQUEST, "bad_query", message)
 }
 
-fn sync_row_of(change: SyncChange) -> SyncRow {
+pub(crate) fn sync_row_of(change: SyncChange) -> SyncRow {
     SyncRow {
         table: change.table.into(),
         key: change.key,

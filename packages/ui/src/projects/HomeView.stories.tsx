@@ -13,9 +13,11 @@ const meta = {
     status: "ready",
     projects: exampleProjects,
     reviewCounts: exampleReviewCounts,
+    isImportingFile: false,
     onOpenProject: fn(),
     onReviewProject: fn(),
     onCreateProject: fn(),
+    onImportFile: fn(),
     onContinueOffline: fn(),
     onOpenDictionaries: fn(),
   },
@@ -33,3 +35,5 @@ export const Loading: Story = { args: { status: "loading", projects: [] } };
 export const CouldNotLoad: Story = { args: { status: "failed", projects: [] } };
 
 export const Offline: Story = { args: { status: "offline", projects: [] } };
+
+export const ImportingProjectFile: Story = { args: { isImportingFile: true } };

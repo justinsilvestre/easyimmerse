@@ -48,6 +48,7 @@ export function createWebEffects(options: {
     pickFile,
     pickMediaFile: pickRegisteredFile,
     pickDictionaryFile: pickRegisteredFile,
+    pickProjectFile: pickRegisteredFile,
     pickSavePath: answerUnsupported,
     saveCopy: refuseCopy,
     downloadFile,

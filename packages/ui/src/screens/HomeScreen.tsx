@@ -2,7 +2,10 @@ import {
   useListProjectsQuery,
   useListReviewCountsQuery,
 } from "@easyimmerse/backend";
+import { actions, selectIsImportingProject } from "@easyimmerse/state";
 import { ConnectedEncoderNotice } from "../conversion/ConnectedEncoderNotice.tsx";
+import { useAppDispatch } from "../hooks/useAppDispatch.ts";
+import { useAppSelector } from "../hooks/useAppSelector.ts";
 import { useNavigate } from "../hooks/useNavigate.ts";
 import { HomeView, type ProjectListStatus } from "../projects/HomeView.tsx";
 import { isOfflineError } from "./isOfflineError.ts";
@@ -23,6 +26,8 @@ export function HomeScreen({
   onContinueOffline: () => void;
 }) {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const isImportingFile = useAppSelector(selectIsImportingProject);
   const openDictionaries = () => navigate({ type: "openDictionaries" });
   const { data, isLoading, error } = useListProjectsQuery();
   // Counted afresh on each visit, since what is due depends on the time of day.
@@ -35,9 +40,11 @@ export function HomeScreen({
         status={statusOf(isLoading, error)}
         projects={data?.projects ?? []}
         reviewCounts={reviewCounts ?? []}
+        isImportingFile={isImportingFile}
         onOpenProject={onOpenProject}
         onReviewProject={onReviewProject}
         onCreateProject={onCreateProject}
+        onImportFile={() => dispatch(actions.projectImportRequested())}
         onContinueOffline={onContinueOffline}
         onOpenDictionaries={openDictionaries}
       />

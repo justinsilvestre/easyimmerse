@@ -17,6 +17,8 @@ import type { PlatformAction } from "../platform/platformActions.ts";
 import { platformActions } from "../platform/platformActions.ts";
 import type { PreferencesAction } from "../preferences/preferencesActions.ts";
 import { preferencesActions } from "../preferences/preferencesActions.ts";
+import type { ProjectFilesAction } from "../projectFiles/projectFilesActions.ts";
+import { projectFilesActions } from "../projectFiles/projectFilesActions.ts";
 import type { RecoveryAction } from "../recovery/recoveryActions.ts";
 import { recoveryActions } from "../recovery/recoveryActions.ts";
 import type { ReviewAction } from "../review/reviewActions.ts";
@@ -61,6 +63,7 @@ const featureActionCreators = [
   pairingActions,
   desktopServerActions,
   syncActions,
+  projectFilesActions,
 ] as const;
 
 /** The action creators of each feature. A type-level test checks that no two declare the same action type. */
@@ -100,7 +103,8 @@ export type AppAction =
   | ReviewAction
   | PairingAction
   | DesktopServerAction
-  | SyncAction;
+  | SyncAction
+  | ProjectFilesAction;
 
 /** Tells whether a Redux action is one of the app's own, as opposed to one from Redux itself or from another slice. */
 export function isAppAction(action: Action): action is AppAction {

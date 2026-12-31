@@ -10,6 +10,7 @@ pub mod lookup;
 pub mod media_copy;
 pub mod media_file;
 pub mod project;
+pub mod project_file;
 pub mod providers;
 pub mod review;
 pub mod sidecar_subtitles;

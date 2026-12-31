@@ -53,6 +53,7 @@ pub use sync::codec::RowData;
 pub use sync::conflict_descriptions::RowNames;
 pub use sync::conflicts::NewConflict;
 pub use sync::inbox::{AppliedInbox, PulledRow};
+pub use sync::project_import::ProjectImport;
 pub use sync::push_answers::{AnsweredPush, PushAnswer};
 pub use sync::remotes::{NewRemote, RemoteKind, StoredRemote};
 pub use sync::tables::SyncTable;
@@ -843,6 +844,40 @@ impl Storage {
         now_ms: u64,
     ) -> Result<Vec<PushVerdict>, StorageError> {
         self.write(|conn| sync::apply_pushed::apply_pushed_batch(conn, owner, rows, now_ms))
+    }
+
+    /// The owner's rows of the project that are not deleted, each with its data, parents before children.
+    pub fn project_file_rows(
+        &self,
+        owner: &OwnerId,
+        project_id: &ProjectId,
+    ) -> Result<Vec<SyncChange>, StorageError> {
+        self.read(|conn| sync::project_rows::project_file_rows(conn, owner, project_id))
+    }
+
+    /// Records that the project, as it stands after its latest change, was saved to a project file,
+    /// which counts it as backed up until it next changes.
+    pub fn record_project_export(
+        &self,
+        project_id: &ProjectId,
+        now_ms: u64,
+    ) -> Result<(), StorageError> {
+        self.write(|conn| sync::project_rows::record_project_export(conn, project_id, now_ms))
+    }
+
+    /// Applies the rows of a project file as the owner's, all or none.
+    /// Fails with `ProjectOfAnotherOwner` when a row belongs to another owner,
+    /// and with `ProjectFileInvalid` when the rows are not those of the one project or one cannot be stored.
+    pub fn import_project_rows(
+        &self,
+        owner: &OwnerId,
+        project_id: &ProjectId,
+        rows: &[PushedChange],
+        now_ms: u64,
+    ) -> Result<ProjectImport, StorageError> {
+        self.write(|conn| {
+            sync::project_import::import_project_rows(conn, owner, project_id, rows, now_ms)
+        })
     }
 
     /// The last change sequence this server gave out.

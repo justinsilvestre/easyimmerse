@@ -7,6 +7,7 @@ import type { JobsEffect } from "../operations/jobsEffect.ts";
 import type { PairingEffect } from "../pairing/pairingEffect.ts";
 import type { PlatformEffect } from "../platform/platformCommands.ts";
 import type { PreferencesEffect } from "../preferences/preferencesEffect.ts";
+import type { ProjectFilesEffect } from "../projectFiles/projectFilesEffect.ts";
 import type { RecoveryEffect } from "../recovery/recoveryEffects.ts";
 import type { ScreenEffect } from "../screen/screenEffect.ts";
 import type { ServerEffect } from "../server/serverEffect.ts";
@@ -30,7 +31,8 @@ export type Effect =
   | FreeIdRequestEffect
   | AccountEffect
   | PairingEffect
-  | DesktopServerEffect;
+  | DesktopServerEffect
+  | ProjectFilesEffect;
 
 /** An effect that the middleware performs: every effect except those the root update translates into others. */
 export type PerformedEffect = Exclude<

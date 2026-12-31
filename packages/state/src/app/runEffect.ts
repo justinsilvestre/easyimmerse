@@ -5,6 +5,7 @@ import { pairingEffectRunners } from "../pairing/pairingEffectRunners.ts";
 import type { Effects } from "../platform/effects.ts";
 import { platformEffectRunners } from "../platform/platformEffectRunners.ts";
 import { preferencesEffectRunners } from "../preferences/preferencesEffectRunners.ts";
+import { projectFilesEffectRunners } from "../projectFiles/projectFilesEffectRunners.ts";
 import { recoveryEffectRunners } from "../recovery/recoveryEffectRunners.ts";
 import { screenEffectRunners } from "../screen/screenEffectRunners.ts";
 import type { RequestTable } from "../server/requestTable.ts";
@@ -45,6 +46,7 @@ const effectRunners = {
   ...accountEffectRunners,
   ...pairingEffectRunners,
   ...desktopServerEffectRunners,
+  ...projectFilesEffectRunners,
 } satisfies EffectRunners<PerformedEffect>;
 
 /** Performs one effect through the context's collaborators. */

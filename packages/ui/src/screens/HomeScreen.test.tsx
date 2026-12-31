@@ -75,6 +75,27 @@ describe("HomeScreen", () => {
       );
       expect(created).toBe(true);
     });
+
+    it("asks for a project file when Import project file is clicked", async () => {
+      const { effects } = renderHome();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Import project file" }),
+      );
+      expect(effects.calls).toContainEqual({
+        type: "pickProjectFile",
+        accept: [".easyimmerse-project"],
+      });
+    });
+
+    it("shows the import as under way until the file is picked", async () => {
+      renderHome();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Import project file" }),
+      );
+      expect(
+        screen.getByRole("button", { name: "Importing project file…" }),
+      ).toHaveProperty("disabled", true);
+    });
   });
 
   describe("when no server is configured", () => {

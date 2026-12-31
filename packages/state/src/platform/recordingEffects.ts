@@ -24,6 +24,7 @@ import type {
   PickedDictionaryFile,
   PickedFile,
   PickedMediaFile,
+  PickedProjectFile,
   PlaybackProbes,
   SaveCopyOutcome,
   SavePathPick,
@@ -47,6 +48,7 @@ type EffectCall =
   | { type: "pickFile"; accept: readonly string[] }
   | { type: "pickMediaFile"; accept: readonly string[] }
   | { type: "pickDictionaryFile"; accept: readonly string[] }
+  | { type: "pickProjectFile"; accept: readonly string[] }
   | { type: "pickSavePath"; suggestedFileName: string }
   | { type: "saveCopy"; path: string; fileName: string }
   | { type: "downloadFile"; fileName: string; bytes: Uint8Array<ArrayBuffer> }
@@ -112,6 +114,8 @@ export type RecordingEffects = Effects & {
   rejectPickMediaFile(error: Error): void;
   /** Settles the pending pickDictionaryFile promise. Throws when no pick is pending. */
   resolvePickDictionaryFile(file: PickedDictionaryFile | null): void;
+  /** Settles the pending pickProjectFile promise. Throws when no pick is pending. */
+  resolvePickProjectFile(file: PickedProjectFile | null): void;
   /** Settles the pending pickSavePath promise. Throws when no pick is pending. */
   resolvePickSavePath(pick: SavePathPick): void;
   /** Settles the pending saveCopy promise. Throws when no copy is pending. */
@@ -210,6 +214,9 @@ export function createRecordingEffects(
   const dictionaryFilePick = createPendingPick<PickedDictionaryFile | null>(
     "dictionary file pick",
   );
+  const projectFilePick = createPendingPick<PickedProjectFile | null>(
+    "project file pick",
+  );
   const savePathPick = createPendingPick<SavePathPick>("save path pick");
   const copy = createPendingPick<SaveCopyOutcome>("copy");
   const serverAuthInfo = createPendingPick<SignInOutcome<ServerAuthInfo>>(
@@ -272,6 +279,10 @@ export function createRecordingEffects(
     pickDictionaryFile: (accept) => {
       calls.push({ type: "pickDictionaryFile", accept });
       return dictionaryFilePick.start();
+    },
+    pickProjectFile: (accept) => {
+      calls.push({ type: "pickProjectFile", accept });
+      return projectFilePick.start();
     },
     pickSavePath: (suggestedFileName) => {
       calls.push({ type: "pickSavePath", suggestedFileName });
@@ -407,6 +418,9 @@ export function createRecordingEffects(
     },
     resolvePickDictionaryFile: (file) => {
       dictionaryFilePick.take().resolve(file);
+    },
+    resolvePickProjectFile: (file) => {
+      projectFilePick.take().resolve(file);
     },
     resolvePickSavePath: (pick) => {
       savePathPick.take().resolve(pick);
