@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { actions } from "../app/appAction.ts";
 import type { PickedDictionaryFile } from "../platform/effects.ts";
 import type { Route } from "../route/route.ts";
+import { initialScreen } from "../screen/screenState.ts";
 import { dictionaryImportFeature } from "./dictionaryImportFeature.ts";
 import type { DictionaryImportWizard } from "./dictionaryImportWizard.ts";
 
@@ -32,7 +33,8 @@ const choosing: DictionaryImportWizard = {
   layout: { columns: ["term"], hasHeader: false },
 };
 
-const closeSettings = actions.navigated({ type: "closeSettings" });
+/** The location the history reports once the dictionaries page closes, leaving the general settings. */
+const closeSettings = actions.locationChanged("/?settings=general");
 
 /** Applies an action while the dictionaries page is on top. */
 const updateOnPage = (
@@ -41,7 +43,7 @@ const updateOnPage = (
 ) =>
   dictionaryImportFeature.update(wizard, action, {
     route: dictionariesPage,
-    screen: { main: { kind: "home" }, settings: null, dialog: null },
+    screen: initialScreen,
   });
 
 describe("dictionaryImportFeature", () => {

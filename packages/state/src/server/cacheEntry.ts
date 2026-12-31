@@ -1,11 +1,16 @@
 import type {
   AnkiPendingDeletions,
+  CurrentPrincipal,
   Document,
+  LibraryItem,
+  LibraryListing,
+  LibraryText,
   ListDictionariesResponse,
   ListProjectsResponse,
   MediaFile,
   PlaybackMethodRequest,
   ReviewSummary,
+  ServerAuthInfo,
   SyncStatus,
   TimedTextTrack,
 } from "@easyimmerse/types";
@@ -55,6 +60,13 @@ export type CachedQueries = {
   checkAnkiConnection: undefined;
   getReviewSummary: string;
   getSyncStatus: undefined;
+  listLibraryItems: undefined;
+  getLibraryItem: string;
+  getLibraryText: string;
+  /** Cached under the server that the account request reaches: the app's own, or its built-in server's remote. */
+  getCurrentPrincipal: "self" | "linkedRemote";
+  /** Cached under the server that the account request reaches: the app's own, or its built-in server's remote. */
+  getServerAuthInfo: "self" | "linkedRemote";
 };
 
 /** The data of each query whose entry state code reads: a request's data, or that of a query only components send. */
@@ -66,6 +78,11 @@ export type CachedResponses = ServerResponses & {
   getSubtitleCues: TimedTextTrack;
   getReviewSummary: ReviewSummary;
   getSyncStatus: SyncStatus;
+  listLibraryItems: LibraryListing;
+  getLibraryItem: LibraryItem;
+  getLibraryText: LibraryText;
+  getCurrentPrincipal: CurrentPrincipal;
+  getServerAuthInfo: ServerAuthInfo;
 };
 
 /** A query's entry in the server cache: its answer, or the error it failed with. Undefined while the cache holds none. */
@@ -73,7 +90,8 @@ export type CacheEntry<K extends keyof CachedQueries> =
   | {
       status: string;
       data?: CachedResponses[K];
-      error?: { code?: string; message?: string };
+      /** The failure the query was rejected with, whose status is an HTTP status or a marker for a request that never reached a server. */
+      error?: { status?: number | string; code?: string; message?: string };
       /** When the query last succeeded, in milliseconds since the Unix epoch. */
       fulfilledTimeStamp?: number;
     }

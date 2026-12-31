@@ -10,12 +10,11 @@ import type {
   LookupResponse,
   NewFlashcard,
 } from "@easyimmerse/types";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Profiler } from "react";
-import { vi } from "vitest";
-import { exampleFlashcard } from "../flashcards/exampleFlashcard.ts";
-import { exampleResults } from "../lookup/exampleLookup.ts";
-import { MediaScreen } from "../screens/MediaScreen.tsx";
+import { exampleResults } from "../components/dictionaryPopup/exampleLookup.ts";
+import { exampleFlashcard } from "../components/flashcards/exampleFlashcard.ts";
+import { MediaScreen } from "../screens/media/MediaScreen.tsx";
 import {
   createFakeBackendClient,
   type FakeResponse,
@@ -43,6 +42,7 @@ export const savedFlashcard: Flashcard = {
   was_packaged: false,
   sent_at_ms: null,
   is_suspended: false,
+  is_from_library: false,
 };
 
 export function dictionarySummary(
@@ -265,7 +265,7 @@ export async function findRequestTo(
   method: string,
   path: string,
 ) {
-  return vi.waitFor(() => {
+  return waitFor(() => {
     const [request] = requestsTo(client.requests, method, path);
     if (!request) throw new Error(`No request to ${method} ${path} yet.`);
     return request;
@@ -283,7 +283,7 @@ export async function openFlashcardFor(element: HTMLElement) {
 export async function findCreatedDraft(
   client: ReturnType<typeof createFakeBackendClient>,
 ) {
-  return vi.waitFor(() => {
+  return waitFor(() => {
     const draft = createdDraftOf(
       requestsTo(client.requests, "POST", "/projects/p1/flashcards")[0],
     );

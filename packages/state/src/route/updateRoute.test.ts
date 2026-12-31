@@ -3,12 +3,13 @@ import { actions } from "../app/appAction.ts";
 import { stateAfter } from "../app/stateAfter.ts";
 import { runningMediaSourceJob } from "../operations/exampleJobReports.ts";
 import { exampleMediaFile } from "../server/exampleMediaFile.ts";
+import { exampleMediaFileAdded } from "../server/exampleMediaFileAdded.ts";
 import {
   exampleProject,
   exampleProjectSettings,
 } from "../server/exampleProject.ts";
 import type { Route } from "./route.ts";
-import { nextRoute, routeAfter } from "./updateRoute.ts";
+import { destinationOf, requestedRoute, routeAfter } from "./updateRoute.ts";
 
 const project: Route = { screen: "project", projectId: "p1" };
 
@@ -22,12 +23,12 @@ const mediaFileRemoved = (mediaFileId: string) =>
   );
 
 const settingsOver = (beneath: Route): Route =>
-  nextRoute(beneath, actions.settingsRequested());
+  requestedRoute(beneath, actions.settingsRequested());
 
-describe("nextRoute", () => {
+describe("requestedRoute", () => {
   it("takes the navigation step for navigated", () => {
     expect(
-      nextRoute(
+      requestedRoute(
         { screen: "home" },
         actions.navigated({ type: "openProject", projectId: "p1" }),
       ),
@@ -35,7 +36,9 @@ describe("nextRoute", () => {
   });
 
   it("opens settings over the current screen for settingsRequested", () => {
-    expect(nextRoute({ screen: "home" }, actions.settingsRequested())).toEqual({
+    expect(
+      requestedRoute({ screen: "home" }, actions.settingsRequested()),
+    ).toEqual({
       screen: "settings",
       beneath: { screen: "home" },
       pages: ["general"],
@@ -44,13 +47,16 @@ describe("nextRoute", () => {
 
   it("opens the media file for openMediaFileRequested", () => {
     expect(
-      nextRoute({ screen: "home" }, actions.openMediaFileRequested("p1", "m1")),
+      requestedRoute(
+        { screen: "home" },
+        actions.openMediaFileRequested("p1", "m1"),
+      ),
     ).toEqual(media);
   });
 
   it("closes settings for openMediaFileRequested", () => {
     expect(
-      nextRoute(
+      requestedRoute(
         settingsOver(media),
         actions.openMediaFileRequested("p1", "m1"),
       ),
@@ -58,19 +64,19 @@ describe("nextRoute", () => {
   });
 
   it("returns to the project for closeMedia", () => {
-    expect(nextRoute(media, actions.closeMedia())).toEqual(project);
+    expect(requestedRoute(media, actions.closeMedia())).toEqual(project);
   });
 
   it("returns to the project once the open file's removal succeeds", () => {
-    expect(nextRoute(media, mediaFileRemoved("m1"))).toEqual(project);
+    expect(requestedRoute(media, mediaFileRemoved("m1"))).toEqual(project);
   });
 
   it("keeps the open media file once another file's removal succeeds", () => {
-    expect(nextRoute(media, mediaFileRemoved("m2"))).toBe(media);
+    expect(requestedRoute(media, mediaFileRemoved("m2"))).toBe(media);
   });
 
   it("leaves Settings over the project once the removal of the file beneath them succeeds", () => {
-    expect(nextRoute(settingsOver(media), mediaFileRemoved("m1"))).toEqual(
+    expect(requestedRoute(settingsOver(media), mediaFileRemoved("m1"))).toEqual(
       settingsOver(project),
     );
   });
@@ -81,11 +87,38 @@ describe("nextRoute", () => {
       { kind: "removeMediaFile", projectId: "p1", mediaFileId: "m1" },
       { ok: false, error: { status: 500, message: "down" } },
     );
-    expect(nextRoute(media, failed)).toBe(media);
+    expect(requestedRoute(media, failed)).toBe(media);
+  });
+
+  it("opens Settings over the screen an opened link names", () => {
+    expect(
+      requestedRoute(
+        project,
+        actions.linkOpened("/projects/p1?settings=general"),
+      ),
+    ).toEqual(settingsOver(project));
+  });
+
+  it("asks for the screen a followed link names", () => {
+    expect(
+      requestedRoute(project, actions.linkFollowed("/projects/p1/media/m1")),
+    ).toEqual(media);
+  });
+
+  it("moves home for routeUnreachable", () => {
+    expect(requestedRoute(media, actions.routeUnreachable())).toEqual({
+      screen: "home",
+    });
+  });
+
+  it("keeps Settings open over the home screen for routeUnreachable", () => {
+    expect(
+      requestedRoute(settingsOver(media), actions.routeUnreachable()),
+    ).toEqual(settingsOver({ screen: "home" }));
   });
 
   it("stays put for an action that does not move the app", () => {
-    expect(nextRoute(media, actions.playerTimeChanged(3))).toBe(media);
+    expect(requestedRoute(media, actions.playerTimeChanged(3))).toBe(media);
   });
 });
 
@@ -102,7 +135,7 @@ const pickedInProject = [
 const added = actions.requestSettled(
   "project/p1/addMediaFile",
   { kind: "addMediaFile", projectId: "p1", request: picked },
-  { ok: true, data: exampleMediaFile("m1", "a.mkv") },
+  { ok: true, data: exampleMediaFileAdded("m1", "a.mkv") },
 );
 
 const fetchStatusRequest = {
@@ -113,14 +146,17 @@ const fetchStatusRequest = {
 
 const fetchStarted = [
   actions.navigated({ type: "openProject", projectId: "p1" }),
-  actions.mediaImportOpened({ name: "video-site", label: "Video site" }),
+  actions.mediaImportOpened({
+    name: "example-plugin",
+    label: "Example plugin",
+  }),
   actions.mediaImportStepTaken("add", []),
   actions.requestSettled(
     "project/p1/mediaImport/step",
     {
       kind: "submitImportStep",
       projectId: "p1",
-      request: { plugin: "video-site", action: "add", input: [] },
+      request: { plugin: "example-plugin", action: "add", input: [] },
     },
     { ok: true, data: { kind: "job", job: runningMediaSourceJob } },
   ),
@@ -145,10 +181,10 @@ const created = actions.requestSettled(
   { ok: true, data: exampleProject("p3") },
 );
 
-describe("routeAfter", () => {
+describe("destinationOf", () => {
   it("opens the project the new project form created", () => {
     const app = stateAfter(actions.navigated({ type: "createProject" }));
-    expect(routeAfter(app, created)).toEqual({
+    expect(destinationOf(app, created)).toEqual({
       screen: "project",
       projectId: "p3",
     });
@@ -159,7 +195,7 @@ describe("routeAfter", () => {
       actions.navigated({ type: "createProject" }),
       actions.navigated({ type: "goHome" }),
     );
-    expect(routeAfter(app, created)).toEqual({ screen: "home" });
+    expect(destinationOf(app, created)).toEqual({ screen: "home" });
   });
 
   it("returns to the project once its settings are saved", () => {
@@ -175,7 +211,7 @@ describe("routeAfter", () => {
       },
       { ok: true, data: exampleProject("p1") },
     );
-    expect(routeAfter(app, saved)).toEqual(project);
+    expect(destinationOf(app, saved)).toEqual(project);
   });
 
   it("stays on the form when the creation failed", () => {
@@ -185,21 +221,21 @@ describe("routeAfter", () => {
       { kind: "createProject", settings: exampleProjectSettings },
       { ok: false, error: { status: 500, message: "down" } },
     );
-    expect(routeAfter(app, failed)).toEqual({ screen: "newProject" });
+    expect(destinationOf(app, failed)).toEqual({ screen: "newProject" });
   });
 
   it("opens the media file that a settled pick names", () => {
-    expect(routeAfter(stateAfter(...pickedInProject), added)).toEqual(media);
+    expect(destinationOf(stateAfter(...pickedInProject), added)).toEqual(media);
   });
 
   it("opens the media file that a settled pick names beneath Settings opened meanwhile", () => {
     const app = stateAfter(...pickedInProject, actions.settingsRequested());
-    expect(routeAfter(app, added)).toEqual(settingsOver(media));
+    expect(destinationOf(app, added)).toEqual(settingsOver(media));
   });
 
   it("opens the media file that a media-source fetch added", () => {
     const app = stateAfter(...fetchStarted);
-    expect(routeAfter(app, fetchDone)).toEqual(media);
+    expect(destinationOf(app, fetchDone)).toEqual(media);
   });
 
   it("stays on the project when a fetch ends without a media file", () => {
@@ -209,12 +245,41 @@ describe("routeAfter", () => {
       fetchStatusRequest,
       { ok: true, data: { ...runningMediaSourceJob, status: "failed" } },
     );
-    expect(routeAfter(app, failed)).toEqual(project);
+    expect(destinationOf(app, failed)).toEqual(project);
   });
 
   it("takes the route's own next step for any other action", () => {
-    expect(routeAfter(stateAfter(), actions.settingsRequested())).toEqual(
+    expect(destinationOf(stateAfter(), actions.settingsRequested())).toEqual(
       settingsOver({ screen: "home" }),
     );
+  });
+});
+
+describe("routeAfter", () => {
+  it("moves to the screen a reported location names", () => {
+    expect(
+      routeAfter(
+        { route: project },
+        actions.locationChanged("/projects/p1/media/m1"),
+      ),
+    ).toEqual(media);
+  });
+
+  it("moves home for a reported location that names no screen", () => {
+    expect(
+      routeAfter({ route: project }, actions.locationChanged("/elsewhere")),
+    ).toEqual({ screen: "home" });
+  });
+
+  it("keeps the route itself for a reported location that names it", () => {
+    expect(
+      routeAfter({ route: project }, actions.locationChanged("/projects/p1")),
+    ).toBe(project);
+  });
+
+  it("keeps the route for a request to move, which only the reported location performs", () => {
+    expect(
+      routeAfter({ route: project }, actions.navigated({ type: "goHome" })),
+    ).toBe(project);
   });
 });

@@ -11,6 +11,7 @@ export {
   selectPasswordStrength,
   selectSignInForm,
 } from "./account/accountSelectors.ts";
+export { canManageLibrary } from "./account/canManageLibrary.ts";
 export {
   selectConfirmationEmailMessage,
   selectHasSentConfirmationEmail,
@@ -41,12 +42,15 @@ export type {
   SignInMode,
   SignInServerChoice,
 } from "./account/signInForm.ts";
+export type { UserAccess } from "./account/userManagement.ts";
 export {
   type NewUserFormView,
   selectDeletionToConfirm,
   selectNewUserForm,
   selectUserChangeFailureMessage,
   selectUserChangeInFlight,
+  selectUserPage,
+  selectUserSearch,
 } from "./account/userManagementSelectors.ts";
 export type { AnkiExportScope } from "./anki/ankiExportDialog.ts";
 export { ankiUnreachableCode } from "./anki/ankiNotices.ts";
@@ -92,9 +96,15 @@ export type {
 } from "./app/createAppStore.ts";
 export { createAppStore } from "./app/createAppStore.ts";
 export {
+  type BackupFault,
+  backupFaultNoticeKey,
+  isBackupFault,
+} from "./backup/backupFaultNotice.ts";
+export {
   type BackupSign,
   selectBackupSign,
 } from "./backup/selectBackupSign.ts";
+export { type SyncPlace, selectSyncPlace } from "./backup/selectSyncPlace.ts";
 export { readBindAddress } from "./desktopServer/bindAddress.ts";
 export {
   type DesktopPairingServer,
@@ -136,8 +146,12 @@ export {
   isAwaitingLookup,
   saveStatusOf,
 } from "./flashcards/flashcardForm.ts";
-export { selectMediaFlashcards } from "./flashcards/flashcardsSelectors.ts";
+export {
+  selectIsLibraryFlashcard,
+  selectMediaFlashcards,
+} from "./flashcards/flashcardsSelectors.ts";
 export { isSameLanguage, primarySubtag } from "./flashcards/languageTags.ts";
+export type { LibraryFlashcardPlace } from "./flashcards/libraryFlashcards.ts";
 export type {
   DefinitionWriter,
   LookupFlashcardFields,
@@ -192,6 +206,11 @@ export { createPlayerRegistry } from "./platform/playerRegistry.ts";
 export { createRecordingEffects } from "./platform/recordingEffects.ts";
 export type { Appearance } from "./preferences/appearance.ts";
 export {
+  type SuggestionId,
+  selectHasDismissedSuggestions,
+  selectIsSuggestionDismissed,
+} from "./preferences/dismissedSuggestions.ts";
+export {
   isPersonBoundPreferenceKey,
   personBoundPreferenceKeys,
 } from "./preferences/preferenceScope.ts";
@@ -229,24 +248,73 @@ export {
   selectReviewProjectId,
   selectReviewSession,
 } from "./review/selectReviewSession.ts";
+export { readEntryState } from "./route/readEntryState.ts";
 export type {
   MainRoute,
   NavigationStep,
+  Route,
   SettingsPage,
   SettingsSection,
 } from "./route/route.ts";
 export { mainScreenOf, settingsPageOf } from "./route/route.ts";
+export type {
+  EntryState,
+  LocationEntry,
+  LocationReport,
+  LocationWrite,
+} from "./route/routeEffect.ts";
+export { pathOfRoute, routeOfPath } from "./route/routePath.ts";
 export {
   selectCurrentMediaFileId,
   selectIsSettingsOpen,
+  selectPathOfStep,
   selectRoute,
   selectSettingsScrollTarget,
 } from "./route/routeSelectors.ts";
+export { upPathOf } from "./route/upRouteOf.ts";
+export {
+  cachedLibraryItemIdOf,
+  cachedLibraryText,
+} from "./screen/cachedLibrary.ts";
 export { selectConversionCacheReport } from "./screen/conversionCache/selectConversionCacheReport.ts";
 export { dictionaryFileExtensions } from "./screen/dictionaryFileExtensions.ts";
 export { selectRemovingDictionaryIds } from "./screen/dictionaryRemoval/selectRemovingDictionaryIds.ts";
 export { isPlayedByServer } from "./screen/isPlayedByServer.ts";
 export type { ItemSpan } from "./screen/itemSpan.ts";
+export {
+  type LibraryBrowseFilter,
+  selectLibraryBrowseFilter,
+} from "./screen/libraryBrowse/libraryBrowseFilter.ts";
+export { libraryItemsShown } from "./screen/libraryBrowse/libraryItemsShown.ts";
+export { libraryTagsOf } from "./screen/libraryBrowse/libraryTagsOf.ts";
+export {
+  type LibraryDeletion,
+  type LibraryEditState,
+  type LibraryWordPlace,
+  selectLibraryAddTarget,
+  selectLibraryEdit,
+  selectLibraryFileReplacement,
+  selectLibraryWordPlace,
+} from "./screen/libraryEdit/libraryEditState.ts";
+export { libraryFailureMessage } from "./screen/libraryEdit/libraryFailureMessage.ts";
+export type { LibraryFileReplacement } from "./screen/libraryEdit/libraryFileReplacement.ts";
+export {
+  type NewLibraryItemSettings,
+  selectIsCreatingLibraryItem,
+} from "./screen/libraryManage/libraryCreation.ts";
+export {
+  cuesOfLibraryText,
+  documentOfLibraryText,
+  libraryChaptersOf,
+  libraryFlashcardPlaceOf,
+  librarySegmentAt,
+  librarySegmentOf,
+  libraryWordAt,
+} from "./screen/libraryText.ts";
+export {
+  libraryDictionaryId,
+  libraryLookupResponse,
+} from "./screen/lookup/libraryLookupResponse.ts";
 export {
   selectLookup,
   selectLookupCursor,
@@ -362,6 +430,7 @@ export {
   selectPlayerDuration,
   selectPlayerFailure,
 } from "./screen/screenSelectors.ts";
+export { apiPathOf } from "./server/apiPathOf.ts";
 export type { ServerCacheSlice } from "./server/cacheEntry.ts";
 export { cacheEntry, serverCachePath } from "./server/cacheEntry.ts";
 export { cacheKey } from "./server/cacheKey.ts";

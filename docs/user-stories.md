@@ -24,21 +24,50 @@ As a user:
 - when I am using the app:
   - [ ] I can resize the app window, and the app's layout adjusts accordingly
   - [x] the app follows my system's light or dark theme
-  - [x] from the theme menu at the bottom of the screen, I can choose to follow the system or to always use the light or the dark theme; the menu's icon shows the choice, which is kept on the device
-  - [ ] I can change the size of the app's text from the "Text size" menu at the bottom of the screen, in steps from 75% to 175%, and return to 100% (not in the browser, where the browser's own zoom applies)
+  - [ ] I can pick a theme in the Profile menu: the system theme, light, or dark
+  - [ ] I can change the size of the app's text under "Text size" in the Profile menu, in steps from 75% to 175%, and go back to 100% (not in the browser, where the browser's own zoom applies)
   - [ ] *on desktop*, I can see a menu bar with options:
     - easyImmerse menu: About, Preferences, Quit
     - File menu: New project, Open project, Export flashcards, Import/export project, Exit
     - Edit menu: Undo, Redo, Cut, Copy, Paste
     - View menu: Toggle fullscreen, Toggle subtitles panel, Toggle waveform visualization
     - Window menu: Minimize, Zoom, Bring all to front
+- when I am on the home screen:
+  - [ ] the easyImmerse logo is on the left of the header
+- when I am on any other screen with a header (project, new project, project settings, settings):
+  - [ ] a Back button is on the left of the header, and says where it goes, e.g. "Projects"
+- when I am on a screen with a header:
+  - [ ] a thin footer runs along the bottom of the screen
 - when I open the app for the first time:
   - [ ] I am prompted to select a language for the app's interface
   - [ ] I see a short, human-written introduction to immersion and review, which I can skip
   - [ ] I am invited to open a library item or add my own media, without being asked to create an account
-- when I first reach a point where another easyImmerse component would help:
+- when I first reach a point where another easyImmerse component would help, e.g. the card on the home screen about backing up my work (see "Sync menu"):
   - [ ] I am told about that component at that point, e.g. the desktop app when a media format is unsupported in the browser, cloud or LAN sync when I import/export a project, etc.
   - [ ] I can dismiss the suggestion, and it is not shown again unless I choose to see it again in the settings
+
+---
+
+### Links and navigation history
+
+As a user:
+- when I am using the app in a web browser:
+  - [ ] the address bar shows a link to the screen I am on, such as a project, one of its media files, a library item, or a settings page
+  - [ ] I can return to the previous screen with the browser's Back button, just as with the app's own Back button
+  - [ ] I can return to a screen I went back from with the browser's Forward button
+- when I am using the app in a web browser, and I Ctrl-click, Cmd-click or middle-click a control that leads to another screen, such as a project in the list, a library item, a media file, an entry of the settings, or a Back button:
+  - [ ] the screen it leads to opens in a new browser tab
+  - [ ] the screen I clicked it on stays open in the current tab
+- when I am using the app in a web browser, and I right-click a control that leads to another screen:
+  - [ ] I can copy the link to the screen it leads to
+- when I reload the page, or open a link to a screen of the app in a web browser:
+  - [ ] the app opens on that screen
+- when I open a link to a screen I can't reach, such as a project that isn't on this device, or the library management screen while I am not a library manager:
+  - [ ] the app opens on the home screen
+- *on Android*, when I press or swipe the system Back control:
+  - [ ] the app returns to the previous screen, just as with the app's own Back button
+- *with the desktop or mobile app installed*, when I open an `easyimmerse://` link to a screen of the app:
+  - [ ] the app opens on that screen, or brings that screen forward when the app is already open
 
 ---
 
@@ -63,6 +92,12 @@ As a user:
   - [x] I can enter the project settings.
 - when I submit the new project form:
   - [x] I am taken to the new project's screen
+
+As a library manager:
+- when I am on the home screen:
+  - [x] I see a "Library" section above my projects
+  - [x] I can open the server's library with the "Browse the library" button in the "Library" section
+  - [x] I can open the library management screen with the "Manage library" button in the "Library" section
 
 ---
 
@@ -129,6 +164,11 @@ As a user:
 - when I add a media file to the project:
   - [x] I see the new media file in the list of media files
   - [x] the new media file is opened
+- when I add a media file that is already in the project:
+  - [x] the media file already in the project is opened
+  - [x] a notice says that the file is already in the project
+- *on desktop*, when I add a media file with any embedded subtitles tracks:
+  - [x] those subtitle tracks are added to the media file
 - when I click "Remove" next to a media file:
   - [x] the media file is removed from the project's list; the user's files are left alone
 - while I am editing a flashcard:
@@ -149,7 +189,8 @@ As a user:
 As a user:
 - when a video has been opened:
   - [x] I see a video player
-  - [x] I can pause and resume playback through player controls, keyboard shortcuts, or double-clicking on the video
+  - [x] I can pause and resume playback with the play button in the player controls, with Space or K, or by clicking the video once
+  - [x] the tooltips of the player controls show their keyboard shortcuts
   - [x] I can seek to a different time in the video via the playback bar
   - [ ] I can skip forward or backward (by cue timings if any subtitles tracks are open) via player controls
   - [x] I can adjust the volume of the audio track
@@ -159,22 +200,24 @@ As a user:
     - toggling the visibility of the target language track (disabled if absent)
     - toggling the visibility of the translation track (disabled if absent)
     - opening the subtitles appearance dialog
-  - [x] the footer shows a button for toggling fullscreen mode
+  - [x] on the right of the footer, I see buttons for showing or hiding the subtitles panel and the waveform visualization, and for turning fullscreen mode on or off
+  - [ ] the Sync button is on the left of the footer
   - [x] I can toggle fullscreen mode with the F key or by double-clicking on the video
-  - [ ] the footer shows a button for toggling the visibility of the subtitles panel
-  - [ ] the footer shows a button for toggling the visibility of the waveform visualization
-- when I open a media file for the first time, and the audio tracks correspond neatly to both or either of the project's target or translation languages:
+  - [x] the player controls fit in one row, even on a phone
+- when I open a *library* media file file:
+  - [x] the tracks and subtitles are set for me (by the library admin), and uneditable
+- when I open a *self-added* media file for the first time, and the audio tracks correspond neatly to both or either of the project's target or translation languages:
   - [x] the tracks are automatically opened as the target- and/or translation-language tracks
-- when I open a media file for the first time, and the audio tracks do NOT correspond neatly to both or either of the project's target or translation languages:
+- when I open a *self-added* media file for the first time, and the audio tracks do NOT correspond neatly to both or either of the project's target or translation languages:
   - [ ] I am prompted to select a track for each target- and translation-language slot
--  *on desktop*, when I open a media file for the first time, and subtitles files in the same folder sharing the files name are present:
+-  *on desktop*, when I open a *self-added* media file for the first time, and subtitles files in the same folder sharing the files name are present:
   - [x] the subtitles files are added, so as to be immediately available in the subtitles track selection dropdowns
-- when I open a media file for the first time, and the immediately available subtitles tracks correspond neatly to both or either of the project's target or translation languages:
+- when I open a *self-added* media file for the first time, and the immediately available subtitles tracks correspond neatly to both or either of the project's target or translation languages:
   - [x] the tracks are automatically opened as the target- and/or translation-language tracks
-- when I open a media file for the first time, and the immediately available tracks do NOT correspond neatly to both or either of the project's target or translation languages:
+- when I open a *self-added* media file for the first time, and the immediately available tracks do NOT correspond neatly to both or either of the project's target or translation languages:
   - [ ] I am prompted to select a track for each target- and translation-language slot, with the first lines of each track shown so I can tell them apart
 - when a subtitles track is added:
-  - [ ] its language is detected from any metadata, and on external files, tags in the filename such as `.ja.srt` or `.jpn.srt` 
+  - [ ] its language is detected from any metadata, and on external files, tags in the filename such as `.ja.srt` or `.jpn.srt`, also when `forced`, `sdh` or `cc` follows the tag, as in `.ja.forced.srt`
 - when subtitles tracks are present:
   - [x] I can choose among the embedded subtitle tracks and any external subtitles files, for the target language and for the translation
 - when NO subtitles tracks are opened:
@@ -187,6 +230,8 @@ As a user:
 - when multiple audio tracks are present:
   - [x] I can switch between different audio tracks
 - when subtitles are present at the current time:
+  - [ ] the subtitles are overlaid on the video, according to my settings
+  - [ ] the corresponding cue card in the subtitles panel is highlighted
 - when the video has been paused, or when I've just moved the pointer over the video area, NOT including the subtitles band:
   - [x] the player controls and the header appear over the video (to hide again after a few seconds of no pointer movement)
 - when the video has been paused, or when I've just moved the pointer over the video area, including the subtitles band:
@@ -207,12 +252,17 @@ As a user:
   - [x] a "Screenshot" button captures the current frame
 - when a file cannot be played:
   - [x] I see "The media could not be played." followed by one plain sentence saying why, for example "This video's picture is too tall to convert."
+  - [x] I can return to the project with the "Back to the project" button under the message
 - when a subtitles track is opened and visible:
   - [ ] I see it in a band at the bottom or below the picture
   - [x] I see the subtitles in a band right under the picture, or across the picture's lower edge, above the player controls, when the window is too short and wide to fit the band and the controls underneath; the band keeps its height from cue to cue, sits on black under the picture, like the video, and on a translucent dark backdrop over it, and the text carries a shadow so it stays readable
   - [x] moving the mouse anywhere over the subtitle band, even its empty parts, does not bring the player controls back
 - when I open the subtitles appearance dialog from the menu in the player controls:
-  - [x] I can change the background's opacity and the text's shadow, size and colour
+  - [x] I can change:
+    - the opacity of the background
+    - the colour of the text
+    - the size of the text, from 50% to 150%
+    - the shadow of the text: None, Light, Medium or Heavy
   - [ ] I can see a live preview
 - when I submit the subtitles appearance dialog:
   - [ ] the choice is kept on the device for every file
@@ -258,7 +308,9 @@ As a user:
   - [x] I see an audio player
   - [ ] I see a visualization of the album art, if present in the audio file
   - [x] I can control the audio in the same ways as a video
-- when I open an audio file for the first time:
+- when I open a *library* audio file:
+  - [ ] the tracks and subtitles are set for me (by the library admin), and uneditable
+- when I open a *self-added* audio file for the first time:
   - [ ] given multiple audio tracks, a lone track in the language of the project is automatically selected, or else I am prompted to select a track
   - [ ] given embedded subtitles or automatically found subtitles/timing-enhanced transcript resources, a lone track in the language of the project is automatically selected as the target language subtitles/timing-enhanced transcript, or else I am prompted to select a track
   - [ ] given embedded subtitles or automatically found subtitles/timing-enhanced transcript resources, a lone track in my language is automatically selected as the translation subtitles/timing-enhanced transcript, or else I am prompted to select a track
@@ -268,8 +320,12 @@ As a user:
 
 ### Waveform visualization
 
-- when a video or audio file is opened:
-  - [x] I see a waveform visualization of the audio track around the current time; parts not yet loaded show a quiet line
+- when I open a video or audio file:
+  - [x] the waveform visualization is hidden
+  - [x] I can show or hide the waveform visualization with the waveform button in the footer
+- while the waveform visualization is shown:
+  - [x] I see the waveform of the audio track around the current time
+  - [x] parts of the audio that have not loaded yet show as a flat line
 - when a subtitles track/timing-enhanced transcript is opened:
   - [x] I see indications of the cue/segment timings in the waveform visualization, and can click on them to seek the audio to that cue/segment
   - [x] I can distinguish those segments corresponding to flashcards from those that do not
@@ -302,6 +358,13 @@ As a user:
   - [ ] in each subtitle cue card, I see the target language in large text and the translation a size smaller under it
   - [ ] I can see which cues correspond to flashcards, and which words inside those cues correspond to their word fields
   - [ ] it is docked to the side of the video player, or at the top of the audio player
+  - [x] I can choose the target-language and translation subtitles tracks from two lists at the top of the panel, each named for its language, such as "Japanese subtitles"
+  - [x] I can choose "None" in either list, so that no subtitles track is opened for that language
+- when a cue in the subtitles panel has a saved flashcard:
+  - [x] I can open the flashcard with a button on the cue's card
+- when a flashcard is open in the side panel:
+  - [x] the subtitles panel button in the footer is disabled
+  - [x] the tooltip of the subtitles panel button says to close the flashcard to show the subtitles
 - when cue text is active in the video/audio player:
   - [x] the card corresponding to the cue now is highlighted
 - when the user scrolls to cues at a different time than the current media time:
@@ -310,6 +373,9 @@ As a user:
 - while the user hasn't scrolled away from the current media time:
 - [ ] the panel scrolls automatically to keep the highlighted cue card in view
   - [ ] I can click on a card to seek the media to the start of that cue
+- when I click a word in a cue card in the subtitles panel:
+  - [x] the dictionary pop-up opens at that word
+  - [x] the media stays at its current time
 - when the open media file has no subtitles:
   - [x] I see a button to add a subtitles file from disk
   - [ ] I see a button to generate subtitles automatically
@@ -355,7 +421,7 @@ As a user:
   - [x] I can switch between the single-language views and two bilingual views:
       - interlinear view
       - parallel view
-- when I have opened an ebook, and I also have a translation of it as a separate ebook or text file:
+- when I have opened a *self-added* ebook, and I also have a translation of it as a separate ebook or text file:
   - [ ] I can choose to combine the two into a bilingual ebook
 - when I choose to combine the two ebooks into a bilingual ebook:
   - [ ] I am prompted to choose an alignment provider: the easyImmerse cloud or an installed plugin
@@ -385,6 +451,11 @@ As a user:
 - when I press the lookup button, or L while no word is under the mouse pointer or has keyboard focus (and no text field has focus):
   - [x] the dictionary pop-up opens, with focus on its search field, where I can type a word to look up
 
+As a library admin:
+- when I click a word, or select any text of a subtitle line or a paragraph, of an item in the player or the reader:
+  - [x] the dictionary pop-up looks the text up in my own dictionaries
+  - [x] the pop-up's "For learners" section shows the entry learners see for that text, as their pop-up shows it
+
 ---
 
 ### Highlighting words via keyboard
@@ -397,7 +468,6 @@ As a user:
   - [x] the highlight is removed
 - when I press the Up and Down arrow keys:
   - [x] any playback skips to the previous or next cue, and the highlight and keyboard focus move to that cue's first word
-  - [ ] the highlight moves to the last word of the previous/first of the next subtitles cue or reader text segment
 - when focus is on the cue text in the video/audio player, and the cue text changes
   - [x] the highlight moves to the first word of the new cue
 - when I press an arrow key so as to navigate past the first/last word of the subtitles or reader text page:
@@ -422,6 +492,10 @@ As a user:
   - [ ] it is at its default compact size
 - when there are no results for the word in the pop-up:
   - [x] I can see a link to the dictionary settings
+  - [x] I can make a flashcard with the word and its sentence with the flashcard button in the pop-up's header
+- when a dictionary entry has frequency ranks from my frequency dictionaries:
+  - [x] I see each rank after a "Frequency" label, with the name of its dictionary
+  - [x] I can hover over a rank to read what it means
 - when I click the flashard button in the pop-up's header, or on one of its entries:
   - [x] I can create a flashcard from that word or entry
 - when the word shown in the pop-up belongs to a sentence/segment or cue with audio:
@@ -449,6 +523,13 @@ As a user:
 - when I close the dictionary pop-up:
   - [x] any audio/video playback paused or looped due to the pop-up's opening is resumed/played as normal
 
+As a library admin:
+- when I choose one of my dictionaries' entries in the pop-up with its "Use this entry for learners" button:
+  - [x] the text I clicked or selected gets that entry for learners, in place of any word it overlaps
+- when the text I clicked or selected already has an entry for learners:
+  - [x] I can remove the word with the "Remove the word" button
+  - [x] I can give its entry to every word written the same in the item with the "Use for every word" button
+
 ---
 
 ### Flashcard creation
@@ -473,8 +554,6 @@ As a user:
   - [x] a flashcard for the word is created from every entry and saved at once
 - when I press the flashcard button on one of the dictionary pop-up's entries:
   - [x] a flashcard for the word is created from that entry alone and saved at once
-- when I hold a tap on a word in the dictionary pop-up:
-  - [x] a flashcard for the word is created and saved at once
 - when I press the new-flashcard button over the subtitles:
   - [x] a flashcard with no word is created from the cue shown now and saved at once; the button's tooltip names the C key
 - when I press C while no text field has focus:
@@ -490,8 +569,13 @@ As a user:
 
 ### Flashcard form
 
+- when I open the flashcard-editing form while the media is playing:
+  - [ ] the flashcard's clip plays in a loop until I close the form, pause, or seek outside the clip
+- when I open the flashcard-editing form while the media is playing outside the flashcard's clip:
+  - [ ] playback jumps to the start of the clip
+- when the flashcard's clip is playing in a loop and playback reaches the end of the clip:
+  - [ ] playback starts over from the start of the clip
 - when the flashcard-editing form is open:
-  - [ ] the corresponding segment of audio/video is looped
   - [x] I can edit the text fields of the flashcard
   - [x] I can see the a segment of the audio track's waveform visualization corresponding to that card's audio clip, if present
   - [ ] I can move the clip's edges to change the clip's start and end times
@@ -501,8 +585,14 @@ As a user:
   - [x] fields excluded in my flashcard settings are hidden
   - [x] I can add a field excluded in my flashcard settings back to the flashcard, from the list behind the "Add a field" button
   - [x] I can save the flashcard and close the form
-  - [x] I can delete the flashcard and close the form
-  - [x] I can close the form without saving; changes I discard this way can be brought back with Undo for a short while
+  - [x] I can close the form without saving with the close button
+- when the flashcard in the form has been saved before:
+  - [x] I can delete the flashcard with the "Delete" button, after confirming in a dialog
+- when I close the form without saving, and I had changed the flashcard:
+  - [x] my changes are discarded
+  - [x] a notice lets me bring the changes back with its "Undo" button for a few seconds
+- while the dictionaries are still looking up the flashcard's word:
+  - [x] the word and definition fields say "Looking up…"
 - when an unfocused text field has many lines of text:
   - [x] it shows only a few lines, with a faded edge
 - when a focused text field has many lines of text:
@@ -703,7 +793,7 @@ As a user:
 - when I choose to export a project:
   - [ ] I am prompted to choose where to save a project file containing the project's settings, flashcards, and media files registry
   - [ ] I can choose whether to include the media files and dictionaries in the project file
-  - [ ] the project counts as backed up until I next change it, so on its own it no longer keeps the footer's sign that my work is not backed up
+  - [ ] the project counts as backed up until I next change it, so the Sync menu no longer says that my work is saved only on this device
 - when I choose to import a project:
   - [ ] I am prompted to select a project file
   - [ ] the imported project appears in my list of projects
@@ -722,7 +812,7 @@ As a user:
   - [x] the cards due for review come first, then the cards I am learning, then up to twenty new cards for the day, in the order I made them
 - when a card is shown:
   - [x] I see its front, laid out as my project's flashcard settings say
-  - [x] I can open a "More" menu that shows how many cards are left in the session (new, learning and due), with buttons to edit the card's flashcard, bury the card, suspend it, turn "Show intervals on answer buttons" on or off, and delete the flashcard
+  - [x] I can open a "More" menu with buttons to edit the card's flashcard (expect for premade library flashcards), bury the card, suspend it, delete the flashcard, turn "Show intervals on answer buttons" on or off (off by default), and turn "Show review progress" on or off (off by default).
   - [ ] its audio plays by itself when the audio is on the front
   - [x] I can replay the audio with its button, or with R
   - [x] I can show the answer with the button, Space or Enter
@@ -731,9 +821,11 @@ As a user:
   - [ ] its audio plays by itself when the audio is on the back
   - [x] I can rate the card Forgot or Remembered, with the buttons or with 1 and 2; Space rates it Remembered
   - [x] the next card appears as soon as I rate
-- when I turn on "Show intervals on answer buttons" in the More menu, which is off at first:
+- when "Show intervals on answer buttons" from the "More" menu is on:
   - [x] each rating button shows the corresponding review interval
   - [x] the setting stays on for later sessions on this device, until I turn it off
+- when "Show review progress" from the "More" menu is on:
+  - [ ] I can see how many cards are left in the session (new, learning and due) at the bottom of the screen.
 - when I rate a card Forgot:
   - [x] it comes back ten minutes later, or sooner once nothing else is left in the session
 - when I rate a new card Remembered:
@@ -802,9 +894,13 @@ As a user:
 ### easyImmerse library
 
 As a user:
+- when a project is open:
+  - [x] I can open the easyImmerse library with the "From the library" button beside "Add media"
 - when I open the easyImmerse library:
-  - [ ] I see videos, audiobooks, and ebooks, which I can filter by language
-  - [ ] I can see an item's description, length, and difficulty before opening it
+  - [ ] I see which language the library is for under its heading, such as "For learners of German."
+  - [ ] I see videos, audiobooks, and ebooks, which I can filter by tag
+  - [ ] I can see an item's cover picture, description, length, and difficulty before opening it
+  - [x] each item's difficulty is shown as a CEFR level with the plain name it commonly goes by, such as "A1 · Beginner"
 - when I choose a library item:
   - [ ] the item is added to the current project, or a new project is created for the item's language + difficulty
   - [ ] the item opens with its subtitles already set up
@@ -812,8 +908,71 @@ As a user:
   - [ ] library items I have opened before are still available
 - when I create flashcards from a library item:
   - [ ] the flashcards are saved in my project, and I can export them to Anki or review them in the easyImmerse SRS
-  - [ ] I cannot edit the flashcard
+  - [x] I cannot edit the flashcard
   - [ ] the audio is not included in the flashcard
+- while a library media file is open, when I open the "Flashcard actions" menu in a subtitles panel cue card:
+  - [x] I can suspend the flashcard I made from that subtitle with "Suspend"
+  - [x] I can delete the flashcard I made from that subtitle with "Delete flashcard", after confirming in a dialog
+- while a library media file is open, when I open the "Flashcard actions" menu in a subtitles panel cue card, and the flashcard I made from that subtitle is suspended:
+  - [x] I can bring the flashcard back into the review with "Unsuspend"
+- when the review shows a flashcard I made from a library item:
+  - [x] I can suspend it with "Suspend" in the "More" menu
+  - [x] I can delete it with "Delete flashcard" in the "More" menu, after confirming in a dialog
+- when adding a library item to one of my projects fails:
+  - [x] I'm told that the item wasn't added, and to which project
+  - [x] I'm told why it wasn't added, when the server gives a reason
+  - [x] I'm told what I can do next
+
+As a library admin:
+- when I open the "Manage library" screen:
+  - [x] I can choose the translation language of the next item I add under "Translation language"
+  - [x] I can add a video, an audio file, or a text to the library with the "Add media" button
+- when I open the "Manage library" screen while the library has no content:
+  - [x] I can choose the language of the media I add with the "Language" select, which becomes the language of the whole library once I add it
+- when I open the "Manage library" screen while the library has content:
+  - [x] I see which language the library is for under the heading, such as "For learners of German."
+- when I drag and drop a video, an audio file, or a text onto the "Manage library" screen:
+  - [ ] it is added to the library as the "Add media" button would add it
+- when I add a video, an audio file, or a text to the library:
+  - [x] it is added as a draft, with a title derived from its file
+  - [x] it opens in the player or the reader, where I prepare it for learners
+- when I prepare a video or audio item in the player:
+  - [x] I can open its title, description, and other details with the "Item details" button
+
+- when I edit a library item:
+  - [x] I can set its difficulty to a CEFR level from A1 to C2 with the "Difficulty" select, whose hint says what the levels are
+  - [x] the "Tags" field tells me that learners can pick tags in the library to see only the items that have them
+  - [x] I can see under "Cover picture" where its cover comes from
+  - [x] I can upload a JPEG, PNG, GIF or WebP picture as its cover under "Cover picture"
+- when I edit a video item whose file is uploaded:
+  - [x] I can make a frame of the video its cover by pausing the preview under "Cover picture" at that frame and choosing "Use the frame at …"
+- when I upload an EPUB file for a text item whose cover I have not uploaded:
+  - [x] the book's own cover becomes the item's cover
+- when I edit a video item whose cover I uploaded or chose:
+  - [x] I can make the first subtitle's screenshot its cover again with the "Use the first subtitle's screenshot" button
+- when I edit an item made from an EPUB file whose cover I uploaded:
+  - [x] I can make the book's own cover its cover again with the "Use the book's own cover" button
+- when I edit an audio item or a plain text item whose cover I uploaded:
+  - [x] I can remove its cover with the "Remove the picture" button
+- when I upload a new file for an item whose cover I uploaded:
+  - [x] the uploaded cover stays
+- when I open an item from its details page with the "Open in the player" or "Open in the reader" button:
+  - [x] the item opens in the player or the reader that learners use, in my "Library" project
+  - [x] a bar above the video or the text tells me how to give text an entry for learners
+  - [x] the bar's "Item details" button takes me back to the item's details page, as does the way back
+  - [x] the words that already have an entry for learners are underlined
+- when I change the file, subtitles, audio track or words of a published item:
+  - [x] learners see the change at once
+- when I edit a published item:
+  - [x] the "Translation language" select can't be changed, and tells me it is because learners added the item to their projects with that translation language
+- while the server prepares an item for learners:
+  - [x] I'm told to wait until it is done before I change its file, subtitles or words
+- on an item's details page:
+  - [x] I can change its title, description, tags, difficulty and cover apart from the player and the reader
+  - [x] I see how many words learners can click, and in how many of its subtitles or paragraphs
+  - [x] I can replace its file with the "Replace the file" button, which opens the file picker as "Add media" does
+- when a change to an item fails:
+  - [x] I'm told what wasn't saved, why when the server gives a reason, and what to do next
 
 ---
 
@@ -840,6 +999,10 @@ As a web/mobile app user:
   - [ ] I am told the format is not supported in the browser, and that the desktop app can play it
 - when I open a media file from my computer in the web app:
   - [x] it plays from the browser's memory; it is never converted and has no waveform visualization
+- when I edit a flashcard of a media file I opened from my computer in the web app:
+  - [x] the flashcard-editing form shows the start time, end time and length of the flashcard's clip
+  - [x] I can move the start or end of the clip by a tenth of a second with the − and + buttons beside each time
+  - [x] I can play the clip with the "Play" button beside its length
 
 As a web app user:
   - [ ] I can install the app as a Progressive Web App
@@ -864,21 +1027,62 @@ As a web/mobile app user who is not logged in:
 
 ---
 
-### Cloud button
+### Sync menu
 
 As a user:
-- while some of my work, such as flashcards, is kept only on this device and not backed up anywhere else, in any of the apps (web, browser extension, desktop or mobile):
-  - [x] the cloud button in the footer shows a small sign that my work is not backed up, which stays out of the way of what I am doing
-- while all my work is backed up:
-  - [x] the cloud button in the footer shows a plain cloud
-- when I click the cloud button in the footer while some of my work is not backed up:
-  - [x] its menu tells me where my work is kept and how it could be lost
-  - [x] its menu offers the ways of backing up my work that this app has, such as a "Log in or sign up" button
-- when I click the cloud button in the footer:
-  - [x] I can open the "Local network sync" page with the "Local network sync" item
-  - [x] I can open the account settings screen with the "Account settings" item
-- when I click "Log in or sign up" in the cloud button's menu, or any other button that asks me to log in:
-  - [x] I'm taken to the log-in/signup screen
+- when I am on a screen with a footer:
+  - [ ] the Sync button is on the left of the footer
+- while my work is saved only on this device:
+  - [ ] the Sync button shows a computer (in the desktop app) or a phone (in the web and mobile apps)
+- while I am logged in to a server:
+  - [ ] the Sync button shows a cloud
+- while this app is paired with a desktop app on the local network:
+  - [ ] the Sync button shows a laptop
+- when my work can't be backed up, e.g. because the server can't be reached, a save failed, or I was logged out:
+  - [ ] the Sync button turns the warning colour
+  - [ ] a notice tells me what happened
+- when I click the Sync button:
+  - [ ] I see where my work is saved and whether it is backed up, e.g. "Saved only on this computer" or "Backed up to the easyImmerse cloud 2 minutes ago"
+- when I click the Sync button while paired with a desktop app:
+  - [x] I see the name of the desktop app's computer, e.g. "Paired with X's MacBook Pro"
+- when I click the Sync button while my work can't be backed up:
+  - [ ] I see what went wrong
+  - [ ] I see a button to fix it, e.g. "Try again" or "Log in again"
+- when I click the Sync button while my work is saved only on this device:
+  - [ ] I see a "Log in or sign up" button
+  - [ ] in the web and mobile apps, I see a "Pair with your desktop app" button, which opens the "Local network sync" page
+  - [ ] in the desktop app, I see a "Let other devices connect" button, which opens the "Local network sync" page
+- when I click the Sync button while paired with a desktop app whose server uses accounts:
+  - [ ] I see a "Log in" button
+- when I make my first flashcard while my work is saved only on this device:
+  - [ ] a card appears at the top of the home screen, warning me that my work is saved only on this device and could be lost
+  - [ ] the card has the same buttons as the Sync menu, plus a "Not now" button
+- when I click "Not now" on that card:
+  - [ ] the card goes away for good, unless I turn such suggestions back on in the settings
+- when I click "Log in or sign up" anywhere:
+  - [x] the log-in/signup screen opens
+
+---
+
+### Profile menu
+
+As a user:
+- when I am on a screen with a header:
+  - [ ] the Profile button is on the right of the header, and nothing else is
+- when I am on the media screen:
+  - [ ] the Profile button is on the right of the bar over the video, and hides along with the player controls
+- while I am not logged in:
+  - [ ] the Profile button shows a person icon
+- while I am logged in:
+  - [ ] the Profile button shows the first letter of my email address
+- when I click the Profile button:
+  - [ ] I see my email address and the server I am logged in to, or "Not logged in"
+  - [ ] I can pick a theme: follow the system, light, or dark
+  - [ ] I can open the settings screen with the "Settings" item
+- when I click the Profile button while logged in:
+  - [ ] I can open the account settings screen with the "Account" item
+- when I click the Profile button while not logged in:
+  - [ ] I can open the log-in/signup screen with the "Log in or sign up" item
 
 ---
 
@@ -918,7 +1122,8 @@ As a user:
 
 As a user:
 - when I open the account settings screen while logged in:
-  - [x] I see my email address and my role
+  - [x] I see my email address
+  - [x] I see under "Access" what my account may do on its server, such as "Learner" or "Library admin · Full access"
   - [x] I can log out with the "Log out" button
   - [x] I see the devices I am logged in on, and can log out any of them
 - when I open the account settings screen while logged in to a server besides the easyImmerse cloud:
@@ -929,20 +1134,44 @@ As a user:
   - [ ] I can choose the amount I pay on a sliding scale
   - [ ] I can manage or cancel my subscription from the account settings screen
 
-As a privileged user (a subscriber or a self-hosted server account holder):
+As a learner with full access (a subscriber, or an account holder on a self-hosted server):
 - when I open the account settings screen after some of my changes conflicted with changes made on another device:
   - [x] I see the conflicting changes listed by project, and within a project by media file
 - when there are more conflicting changes than the account settings screen lists at first:
   - [x] I can list all of them with the "Show all" button
 
-As an administrator of a server with accounts:
+As a server admin of a server with accounts:
 - when I open the account settings screen:
-  - [x] I see the server's accounts with their roles
-  - [x] I can create an account by giving an email address, a password and a role
-  - [x] I can change an account's role
-  - [x] I can delete an account after confirming, which logs out anyone using it
-- when I try to demote or delete the server's only administrator:
-  - [x] I am told that this is the only administrator account and that another account must become an administrator first, and nothing changes
+  - [x] I can open the Users page of that server with the "Manage users" button
+
+As a desktop app user, when my local server has accounts:
+- when I open the account settings screen:
+  - [x] I can open the Users page of that server with the "Manage users" button
+
+---
+
+### Users page
+
+As a server admin of a server with accounts:
+- when I open the Users page:
+  - [x] I am told which server's accounts it lists
+  - [x] I see each account on one row, with its email address
+  - [x] I see on each account's row what it may do: "Server admin", "Learner", or whichever of "Library admin" and "Full access" it has, such as "Library admin · Full access"
+  - [x] I can create an account under "New account" by giving an email address, a password, and its access: "Learner", "Full access" or "Server admin"
+  - [x] I can list only the accounts whose email address contains what I type in "Search by email"
+- when I search the accounts on the Users page:
+  - [x] I am told how many of all the accounts are shown, or that no email address contains what I typed
+- when I open an account's menu on the Users page:
+  - [x] I can make the account a server admin by checking "Server admin", or stop it being one by unchecking it
+  - [x] I can make the account a library admin, who can add to and edit the library, by checking "Library admin", or stop it being one by unchecking it
+  - [x] I can give the account full access, which lets it sync dictionaries and use services like translation, by checking "Full access", or take it away by unchecking it
+  - [x] I can delete the account with "Delete" after confirming, which logs out anyone using it
+- when I open the menu of a server admin's account on the Users page:
+  - [x] I see "Library admin" and "Full access" checked, and I cannot uncheck them, because a server admin always has both
+- when I uncheck "Server admin" in an account's menu on the Users page:
+  - [x] the account stays a library admin with full access
+- when I try to uncheck "Server admin" for the server's only server admin, or to delete that account:
+  - [x] I am told that this is the server's only server admin and that another account must become a server admin first, and nothing changes
 
 ---
 
@@ -963,13 +1192,13 @@ As a user:
 - when I log in from the desktop app or the mobile app, which keep my work on this device with their own built-in server:
   - [x] the easyImmerse cloud or my own server keeps a copy of my work, while the app goes on keeping it on this device
 - when a project is kept on a server I am logged in to (in the web app, the browser extension or the mobile app):
-  - [x] the project counts as backed up, and the cloud button in the footer reflects it
+  - [ ] the project counts as backed up, and the Sync button shows it
 - when I have exported a project to a project file since I last changed it (in any app):
-  - [ ] the project counts as backed up, and the cloud button in the footer reflects it
+  - [ ] the project counts as backed up, and the Sync button shows it
 - when I have synchronized a project over the local network with the desktop app since I last changed it, even without being logged in (in the web app or the mobile app), as the desktop app then keeps a copy of it:
-  - [ ] the project counts as backed up, and the cloud button in the footer reflects it
+  - [ ] the project counts as backed up, and the Sync button shows it
 
-As a privileged user (a subscriber or a self-hosted server account holder):
+As a learner with full access (a subscriber, or an account holder on a self-hosted server):
 - while I am logged in on a device:
   - [x] my projects, flashcards, review history, and dictionaries are synchronized with the cloud
   - [x] changes I make on one device appear on my other devices
@@ -985,6 +1214,7 @@ As a privileged user (a subscriber or a self-hosted server account holder):
 As a desktop app user:
 - when I open the "Local network sync" page while the server is running on the local network:
   - [x] I see a QR code and an address for pairing with another easyImmerse app on the same local network
+  - [x] I see the name that paired devices show for this computer, which is its device name from the Server page of Settings
 - when I open the "Local network sync" page while the server is running on the local network with "Launch token only" authentication:
   - [x] I also see a six-digit pairing code
   - [x] I see the time until which the pairing code is valid
@@ -1008,7 +1238,7 @@ As a web/mobile app user:
   - [x] the two devices are paired, and this app connects to the desktop app's server
   - [ ] my projects, flashcards, and dictionaries are synchronized between them
   - [x] media files on the desktop can be played on the paired device without copying them
-  - [ ] the projects synchronized with the desktop app count as backed up until I next change them, so on their own they no longer keep the footer's sign that my work is not backed up
+  - [ ] the projects synchronized with the desktop app count as backed up until I next change them, so the Sync menu no longer says that my work is saved only on this device
 - when I scan the QR code or enter the address of a desktop app whose server uses accounts for authentication:
   - [x] the log-in/signup screen opens with the server's address filled in
   - [x] I log in with an account on that server instead of entering a pairing code
@@ -1028,10 +1258,13 @@ As a web/mobile app user:
 ### Desktop app, local server, and self-hosting
 
 As a desktop app user:
-- when I open the Server section of Settings:
+- when I am on the settings screen:
+  - [x] I can open the Server page from the "Sync" group
+- when I open the Server page of Settings:
   - [x] I see whether the server is stopped, starting, running, or has failed
   - [x] I can start the server with a button
   - [x] I can stop the server with a button
+  - [x] I can set the name that paired devices show for this computer in the "Device name" field, which starts as the computer's own name, e.g. "Xs MacBook Pro"
   - [x] I can set the IP address and port the server listens on, such as 0.0.0.0:8787, in the "Address and port" field
   - [x] I can set up authentication for the server, by switching "Authentication" between "Launch token only" and "Accounts"
   - [x] I can choose whether the server serves the complete web app or only the API, by switching "What the server serves" between those two options
@@ -1039,13 +1272,13 @@ As a desktop app user:
   - [x] I can save my changes to these settings with a button
   - [x] I can see the server's log, including any errors or warnings
   - [x] I can copy the server's log with a button
-- when I open the Server section of Settings while the server is running:
+- when I open the Server page of Settings while the server is running:
   - [x] I see the addresses that other devices use to reach the server
   - [x] I see whether other devices on the local network can reach the server, or only this computer
 - when I switch "Authentication" to "Accounts":
   - [x] I can choose whether anyone who can reach the server may sign up for an account, with the "Let anyone who can reach the server sign up" checkbox
 - when the server has failed:
-  - [x] the Server section of Settings tells me why
+  - [x] the Server page of Settings tells me why
 - when I change a server setting that takes effect only after a restart:
   - [x] I am told that saving the change restarts the server
 - when I close the app with the server running:
@@ -1077,11 +1310,11 @@ As a desktop app user:
 - when I am running an unauthenticated local server:
   - [x] I am warned that anyone on the local network can access my projects, flashcards, and dictionaries, and that I should set up authentication if I want to keep them private
 - when I am running an authenticated local server:
-  - [x] the Server section of Settings describes the roles I can give user accounts, and links to the account settings screen
-  - [x] on the account settings screen, I can create and manage user accounts, and assign them different roles:
-    - library user: can access my library, sync projects, and sync their flashcards
-    - privileged user: can also sync projects, flashcards, and dictionaries, and access services like translation
-    - administrator: can also manage the server, user accounts, my library, dictionaries available to users, and services like translation available to users
+  - [x] the Server page of Settings describes what each kind of access lets an account do, and links to the Users page, where I create and manage the accounts of this computer's server
+  - [x] every account is a learner, who can use my library and sync their projects and flashcards
+  - [x] I can give an account full access, which also lets it sync dictionaries and use services like translation
+  - [x] I can make an account a library admin, which also lets it add to and edit my library
+  - [x] I can make an account a server admin, which gives it full access, makes it a library admin, and also lets it manage the server, its accounts, the dictionaries available to users, and services like translation
 
 As a standalone server user:
 - when I install the server without the desktop app:
@@ -1093,13 +1326,13 @@ As a standalone server user:
   - [x] people can log in to it with an email address and password
   - [x] it still accepts a launch token if I give one with `--token`, so the app that started it keeps working
 - when I start the server with `--accounts --open-signup`:
-  - [x] anyone who can reach the server can sign up for an account, and is a library user
+  - [x] anyone who can reach the server can sign up for an account, and is a learner
 - when I start the server with `--accounts` but not `--open-signup`:
-  - [x] nobody can sign up, and only an administrator can add accounts
+  - [x] nobody can sign up, and only a server admin can add accounts
 - when I start the server with neither `--accounts` nor `--token`:
   - [x] it makes a random launch token and prints it to standard error
 - when I run `easyimmerse-server users create` with an email address and a role:
-  - [x] an account is created in the server's database, with the password I give on standard input or in `EASYIMMERSE_PASSWORD`, so that I can create the first administrator without the server running
+  - [x] an account is created in the server's database, with the password I give on standard input or in `EASYIMMERSE_PASSWORD`, so that I can create the first server admin without the server running
 - when I run `easyimmerse-server users list`, `users set-role` or `users delete`:
   - [x] I see the accounts with their roles, change an account's role, or delete an account together with its sessions
 - when I run `easyimmerse-server users set-password` with an email address:
@@ -1191,12 +1424,18 @@ As a user:
 
 As a user:
 - when I am on the settings screen:
+  - [ ] the settings are grouped as follows:
+    - "Sync": Account, Local network sync, Server, Cloud storage
+    - "This device": Display, Dictionaries, Subtitles, Media conversion, Media cache
+    - "About": Licenses, Help
   - [x] I see whether I am logged in, and can open the account settings screen with the "Account" button
+  - [ ] I can open the "Local network sync" page from the "Sync" group
   - [x] I can turn on "Keep audio lossless when converting", so later conversions keep the audio at full quality at the cost of more disk space
-  - [x] I can open the subtitles appearance dialog
+  - [x] under "Subtitles", I can change the appearance of the subtitles with the same controls and preview as in the subtitles appearance dialog
+  - [x] under "Subtitles", I can go back to the default appearance with the "Restore defaults" button
   - [x] I can read the open-source licenses of the bundled components, including the bundled ffmpeg's notices and those of every Rust crate and JavaScript package that ships
-  - [ ] I can change the app's theme between light and dark
-  - [ ] I can set whether to honor the system's light/dark theme preference
+  - [ ] under "Display", I can pick the theme and the text size, as in the Profile menu
+  - [ ] under "About", I can open the help
   - [ ] I can change the language of the app's interface
   - [ ] I can view and change keyboard shortcuts
   - [ ] I can enable AnkiConnect
@@ -1212,7 +1451,7 @@ As a user:
 - when I use the keyboard shortcut (e.g. Cmd + ,):
   - [ ] the settings screen opens
 
-As a privileged user (a subscriber or a self-hosted server account holder):
+As a learner with full access (a subscriber, or an account holder on a self-hosted server):
 - when I am on the settings screen:
   - [x] I see how much of my storage quota is used, and can delete files from the cloud
 

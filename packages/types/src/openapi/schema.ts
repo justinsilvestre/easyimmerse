@@ -136,7 +136,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tells whether the server has accounts, whether sign-up is open, and whether it sends email. Needs no token. */
+        /** Tells whether the server has accounts, whether sign-up is open, whether it sends email, and the desktop app's device name. Needs no token. */
         get: operations["getServerAuthInfo"];
         put?: never;
         post?: never;
@@ -522,6 +522,278 @@ export interface paths {
         /** Reports that the server is up. Needs no token. */
         get: operations["getHealth"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the published items, or every item for a library manager, by title. */
+        get: operations["listLibraryItems"];
+        put?: never;
+        /** Creates a draft item with no file and no text, in the library's language. */
+        post: operations["createLibraryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLibraryItem"];
+        /** Changes an item's metadata in any status, except its kind and translation language once it is published or being published. */
+        put: operations["updateLibraryItem"];
+        post?: never;
+        /** Deletes an item with its text and files. Learners' media files of the item stay, but can no longer be played. */
+        delete: operations["deleteLibraryItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/add": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adds an item to one of the principal's projects, or to a new project for the library's language
+         *     and the item's translation language: named "Library" for a library manager, who prepares items there,
+         *     and after the language, as in "German library", for anyone else.
+         *     A project that already has the item keeps its media file, which is returned.
+         *     A new media file plays the tracks the library manager chose when the item was published.
+         *     Anyone may add a published item; a library manager may also add an unpublished one,
+         *     to prepare its words in the player or the reader that learners use.
+         */
+        post: operations["addLibraryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/apply-entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gives the entry to every word of the item whose text in its segment is `word_text`, and returns the item's text. */
+        post: operations["applyLibraryEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLibraryCover"];
+        /** Makes the request body, a JPEG, PNG, GIF or WebP picture, the item's cover, in place of any other. */
+        put: operations["uploadLibraryCover"];
+        post?: never;
+        /**
+         * Gives the item its automatic cover again: a video's first cue, rendered at once when the video's file is uploaded,
+         *     or an EPUB file's own cover. Other items are left without a cover.
+         */
+        delete: operations["resetLibraryCover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/cover/frame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Takes a video item's cover from the frame at the given time, rendering it at once when the video's file is uploaded. */
+        put: operations["setLibraryCoverFrame"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Serves the item's file with range requests, for the manager's preview. */
+        get: operations["getLibraryFile"];
+        /**
+         * Stores the request body as the item's file, replacing any earlier one. `Content-Length` is required.
+         *     A document item's file is parsed at once into one segment per paragraph, which replace the item's text.
+         *     A published video or audio item keeps its old file unless the new one can be probed, and learners play the new one at once.
+         *     Unless a cover was uploaded, the cover of the old file goes. An EPUB file's own cover takes its place, as does a published video's cover frame from the new file.
+         */
+        put: operations["uploadLibraryFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/proposed-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Divides the segments that have no words yet into words, by the longest match at each place in the manager's own dictionaries.
+         *     Each word takes the first entry of its best result.
+         */
+        post: operations["proposeLibraryWords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starts preparing the clip and screenshot of every cue, and the cover, in the background.
+         *     The item is shown to learners once that is done; until then its status is `processing`.
+         *     Learners play the audio and video tracks the manager chose in their own media file of the item.
+         *     The item needs a file and at least one segment.
+         */
+        post: operations["publishLibraryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/segments/{segment_index}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces the words of one segment. Words lie on character boundaries of the segment's text, in order, without overlapping. */
+        put: operations["putLibraryWords"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/subtitles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replaces the segments of a video or audio item with the cues of the subtitles, without words.
+         *     Each cue of the translation subtitles is joined to the target cue it overlaps most.
+         *     Learners of a published item see the new segments at once.
+         */
+        put: operations["putLibrarySubtitles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLibraryText"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/items/{item_id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hides the item from learners. The flashcards they made from it are kept. */
+        post: operations["unpublishLibraryItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getLibrarySettings"];
+        /**
+         * Replaces the library's settings. The language can change only while the library has no items,
+         *     since their texts and words are in the language they were made for.
+         */
+        put: operations["putLibrarySettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -943,7 +1215,9 @@ export interface paths {
          * Adds a media file to a project. A `path` source must name an existing file on the
          *     server's machine, which only a token allowed to read local paths may do; the text
          *     subtitle tracks inside it and the subtitle files beside it that share its name are added
-         *     as its subtitle tracks.
+         *     as its subtitle tracks. A `library` source is refused, since adding a library item to a project makes its media file.
+         *     When the project already has the same file, that media file is returned and nothing is added:
+         *     a file at the same canonical path, or a browser file of the same name, size and modification time.
          */
         post: operations["addMediaFile"];
         delete?: never;
@@ -1094,7 +1368,8 @@ export interface paths {
         };
         /**
          * Returns the window of the chosen audio track, else of the default audio track,
-         *     encoded as AAC in an MP4 file.
+         *     encoded as AAC in an MP4 file. For a media file from the library, only the exact window of one of its cues is served,
+         *     from the clip rendered for that cue.
          */
         get: operations["getMediaClip"];
         put?: never;
@@ -1130,11 +1405,33 @@ export interface paths {
         };
         /**
          * Returns the frame of the chosen video track at the given time, else of the default video track,
-         *     as a JPEG image at most 640 pixels wide.
+         *     as a JPEG image at most 640 pixels wide. For a media file from the library, only the screenshot time of one of its cues
+         *     is served, from the screenshot rendered for that cue.
          */
         get: operations["getMediaFrame"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{id}/media/{media_id}/library-flashcards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Saves a flashcard built by the server from a segment of a library media file, and from one of its words when
+         *     `word_start` names one. The project's default tags, and the media name tag when the project adds it, are its tags.
+         *     Sending the same id again replaces that flashcard.
+         */
+        post: operations["createLibraryFlashcard"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1296,6 +1593,7 @@ export interface paths {
          * Adds a subtitles file to the media file.
          *     The text is parsed once to check it and to take its first cue as the track's sample;
          *     a `path` source is read on the server's machine.
+         *     For a media file from the library, the item's segments become the cues of the tracks it then shows.
          */
         post: operations["addSubtitleTrack"];
         delete?: never;
@@ -1749,7 +2047,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists every account, oldest first. */
+        /** Lists a page of the accounts whose email address contains a search, oldest first. */
         get: operations["listUsers"];
         put?: never;
         /** Creates an account with the given role. */
@@ -1794,6 +2092,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/{user_id}/library-manager": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Lets an account manage the server's library, or stops it. Administrators manage it whatever this says. */
+        put: operations["setLibraryManager"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1819,6 +2134,8 @@ export interface components {
              */
             email_confirmed_at_ms?: number | null;
             id: string;
+            /** @description Whether an administrator let the account manage the server's library. Administrators manage it whatever this says. */
+            manages_library: boolean;
             role: components["schemas"]["AccountRole"];
         };
         AddAlignmentRequest: {
@@ -1828,6 +2145,10 @@ export interface components {
              *     from a file.
              */
             provider?: string | null;
+        };
+        /** @description What a learner sends to add an item to a project. */
+        AddLibraryItem: {
+            project_id?: components["schemas"]["ProjectId"] | null;
         };
         AddMediaFileRequest: {
             /** @description The name shown in the project's media list, usually the file name. */
@@ -2036,6 +2357,12 @@ export interface components {
             /** @description A stable, machine-readable identifier such as `unauthorized`. */
             code: string;
             message: string;
+        };
+        /** @description What a manager sends to give one entry to every word of an item that has the given text. */
+        ApplyLibraryEntry: {
+            entry: components["schemas"]["LibraryEntry"];
+            /** @description The text of the words, exactly as it stands in their segments. */
+            word_text: string;
         };
         AudioAction: {
             /** @enum {string} */
@@ -2339,6 +2666,8 @@ export interface components {
             id: components["schemas"]["FlashcardId"];
             /** @description The fields the card shows, in no particular order. */
             included_fields: components["schemas"]["FlashcardFieldKey"][];
+            /** @description Whether the server built the flashcard from a library item. Such a flashcard cannot be changed, only deleted. */
+            is_from_library: boolean;
             /** @description Whether the user suspended the flashcard from the review, which leaves it out until they unsuspend it. */
             is_suspended: boolean;
             media_file_id?: components["schemas"]["MediaFileId"] | null;
@@ -2597,6 +2926,158 @@ export interface components {
             frequencies: components["schemas"]["DictionaryFrequency"][];
             tags: components["schemas"]["TagDefinition"][];
         };
+        /** @description Where the cover picture of an item comes from. */
+        LibraryCover: {
+            /** @enum {string} */
+            kind: "automatic";
+        } | {
+            /** Format: int64 */
+            at_ms: number;
+            /** @enum {string} */
+            kind: "frame";
+        } | {
+            /** @enum {string} */
+            kind: "uploaded";
+        };
+        /** @description What a manager sends to take a video item's cover from one of its frames. */
+        LibraryCoverFrame: {
+            /** Format: int64 */
+            at_ms: number;
+        };
+        /**
+         * @description A level of the Common European Framework of Reference for Languages (CEFR),
+         *     from A1 for beginners to C2 for learners who understand nearly everything.
+         * @enum {string}
+         */
+        LibraryDifficulty: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+        /**
+         * @description The dictionary entry a manager chose or wrote for a word.
+         *     L1 is the language the learner already knows; L2 is the one they are learning.
+         */
+        LibraryEntry: {
+            l1_definition: string;
+            l2_definition: string;
+            reading?: string | null;
+            term: string;
+        };
+        /** @description An item of the library, without its text. */
+        LibraryItem: {
+            cover: components["schemas"]["LibraryCover"];
+            /**
+             * Format: int64
+             * @description Milliseconds since the Unix epoch.
+             */
+            created_at_ms: number;
+            description: string;
+            difficulty?: components["schemas"]["LibraryDifficulty"] | null;
+            /**
+             * Format: int64
+             * @description The length of a video or audio item, known once it is published.
+             */
+            duration_ms?: number | null;
+            /** @description The uploaded file's original name. Null until a file is uploaded. */
+            file_name?: string | null;
+            /**
+             * @description Whether the item has a cover picture to show now. A video's automatic cover and a chosen frame
+             *     that is not rendered yet are rendered when the item is published.
+             */
+            has_cover: boolean;
+            id: components["schemas"]["LibraryItemId"];
+            kind: components["schemas"]["LibraryItemKind"];
+            /** Format: int32 */
+            segment_count: number;
+            status: components["schemas"]["LibraryItemStatus"];
+            tags: string[];
+            title: string;
+            translation_language: string;
+            /**
+             * Format: int64
+             * @description Milliseconds since the Unix epoch.
+             */
+            updated_at_ms: number;
+        };
+        LibraryItemAdded: {
+            media_file_id: components["schemas"]["MediaFileId"];
+            project_id: components["schemas"]["ProjectId"];
+        };
+        /** @description What a manager sends to create an item or change its metadata. */
+        LibraryItemDraft: {
+            description: string;
+            difficulty?: components["schemas"]["LibraryDifficulty"] | null;
+            kind: components["schemas"]["LibraryItemKind"];
+            tags: string[];
+            title: string;
+            translation_language: string;
+        };
+        /** @description Thirty-two lowercase hexadecimal digits, as in the ids the app makes. */
+        LibraryItemId: string;
+        /** @enum {string} */
+        LibraryItemKind: "video" | "audio" | "document";
+        /** @description Whether learners can see an item. Only a published item is shown to people who cannot manage the library. */
+        LibraryItemStatus: {
+            /** @enum {string} */
+            kind: "draft";
+        } | {
+            /** @enum {string} */
+            kind: "processing";
+        } | {
+            /** @enum {string} */
+            kind: "published";
+        } | {
+            /** @enum {string} */
+            kind: "failed";
+            message: string;
+        };
+        LibraryListing: {
+            items: components["schemas"]["LibraryItem"][];
+        };
+        /** @description A subtitle cue of a video or audio item, or a paragraph of a document, with the words the manager set. */
+        LibrarySegment: {
+            /**
+             * Format: int32
+             * @description The chapter of a document's paragraph.
+             */
+            chapter_index?: number | null;
+            /** Format: int64 */
+            end_ms?: number | null;
+            /** Format: int32 */
+            index: number;
+            /**
+             * Format: int64
+             * @description The time of the cue's screenshot, set when a video item is published.
+             */
+            screenshot_at_ms?: number | null;
+            /** Format: int64 */
+            start_ms?: number | null;
+            text: string;
+            translation?: string | null;
+            words: components["schemas"]["LibraryWord"][];
+        };
+        /** @description What holds for the whole library. A library manager sets its language while the library has no items. */
+        LibrarySettings: {
+            /** @description The language the library's media are in, which its learners study. Null until a library manager sets it. */
+            language?: string | null;
+        };
+        /** @description Subtitle texts as uploaded; the format is detected when not given, as for subtitle tracks. */
+        LibrarySubtitles: {
+            format?: components["schemas"]["TimedTextFormat"] | null;
+            target_text: string;
+            translation_text?: string | null;
+        };
+        /** @description The text of an item: its subtitle cues or paragraphs, in order. */
+        LibraryText: {
+            /** @description The titles of a document's chapters, one per chapter, null for an untitled one. Empty for video and audio items. */
+            chapter_titles: (string | null)[];
+            segments: components["schemas"]["LibrarySegment"][];
+        };
+        /** @description One word of a segment, and the one entry a learner sees for it. Offsets are UTF-16 code units of the segment's text. */
+        LibraryWord: {
+            /** Format: int32 */
+            end: number;
+            entry: components["schemas"]["LibraryEntry"];
+            /** Format: int32 */
+            start: number;
+        };
         /** @description Logs a built-in server in to a remote, or creates an account there, to keep a copy of the device's data on it. */
         LinkRemoteRequest: {
             email: string;
@@ -2684,6 +3165,11 @@ export interface components {
             track_selection_json?: string | null;
             translation_media_file_id?: components["schemas"]["MediaFileId"] | null;
         };
+        /** @description A media file that an add request returned, and whether the project already had it. */
+        MediaFileAdded: components["schemas"]["MediaFile"] & {
+            /** @description Whether the project already had the same file, which is returned instead of a new one. */
+            was_already_in_project: boolean;
+        };
         MediaFileAvailability: {
             availability: components["schemas"]["PathAvailability"];
             media_id: components["schemas"]["MediaFileId"];
@@ -2695,6 +3181,7 @@ export interface components {
          *     The `path` variant names a file on the machine running the server. The `browser_file`
          *     variant describes a file the web app holds in memory; the server never sees its bytes,
          *     so it records only what identifies the file when the user picks it again.
+         *     The `library` variant names an item of the server's library, whose files the server keeps.
          */
         MediaFileSource: {
             /** @enum {string} */
@@ -2710,6 +3197,10 @@ export interface components {
             last_modified_ms: number;
             /** Format: int64 */
             size: number;
+        } | {
+            item_id: components["schemas"]["LibraryItemId"];
+            /** @enum {string} */
+            kind: "library";
         };
         /**
          * @description Identifies a media item at an external source, in whatever form the source's plugin
@@ -2782,6 +3273,17 @@ export interface components {
             draft: components["schemas"]["FlashcardDraft"];
             /** @description Thirty-two lowercase hexadecimal digits, as in the ids the app makes. */
             id: components["schemas"]["FlashcardId"];
+        };
+        /** @description What a learner sends to make a flashcard from a library item. Sending the same id again replaces that flashcard. */
+        NewLibraryFlashcard: {
+            id: components["schemas"]["FlashcardId"];
+            /** Format: int32 */
+            segment_index: number;
+            /**
+             * Format: int32
+             * @description Where the card's word begins in the segment's text. Null for a card of the whole segment.
+             */
+            word_start?: number | null;
         };
         /** @description A new password, chosen through the link mailed for a reset. */
         NewPasswordRequest: {
@@ -2878,7 +3380,7 @@ export interface components {
         };
         PlaybackMethodResponse: {
             method: components["schemas"]["PlaybackMethod"];
-            /** @description The path of the HLS playlist, present only when the method converts. */
+            /** @description The path of the HLS playlist under the API path prefix, present only when the method converts. */
             playlist_path?: string | null;
         };
         /** @description A form a plugin asks the app to show. The app adds a way to close it. */
@@ -3310,6 +3812,8 @@ export interface components {
         ServerAuthInfo: {
             /** @description Whether the server has accounts that a client can log in to. */
             accounts: boolean;
+            /** @description The name of the desktop app's computer, which paired devices show. Absent for every other server. */
+            device_name?: string | null;
             /** @description Whether anyone may create an account on the server. */
             open_signup: boolean;
             /** @description Whether the server sends email, so that accounts can confirm their address and reset a forgotten password. */
@@ -3341,6 +3845,10 @@ export interface components {
             last_used_at_ms: number;
             /** @description The User-Agent header that the device sent when it logged in, which may be empty. */
             user_agent: string;
+        };
+        /** @description What an administrator sends to let an account manage the library, or to stop it. */
+        SetLibraryManager: {
+            manages_library: boolean;
         };
         SetUserRoleRequest: {
             role: components["schemas"]["AccountRole"];
@@ -3782,6 +4290,15 @@ export interface components {
         /** @description The person's choice whether to keep a copy of a media file's bytes on a server. */
         UploadChoiceRequest: {
             is_upload_chosen: boolean;
+        };
+        /** @description One page of the accounts whose email address contains a search, oldest first. */
+        UsersPage: {
+            /**
+             * Format: int64
+             * @description How many accounts match the search on every page together.
+             */
+            total: number;
+            users: components["schemas"]["AccountUser"][];
         };
         VideoAction: {
             /** @enum {string} */
@@ -5512,6 +6029,1471 @@ export interface operations {
             };
         };
     };
+    listLibraryItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items the principal may see */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryListing"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryItemDraft"];
+            };
+        };
+        responses: {
+            /** @description The new draft item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `library_language_unset`: the library has no language yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, or one that is not published and the principal does not manage the library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    updateLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryItemDraft"];
+            };
+        };
+        responses: {
+            /** @description The item as it now stands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `fixed_while_published` or `item_processing`: the kind and translation language of an item that is published or being published cannot change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    deleteLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item was deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    addLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLibraryItem"];
+            };
+        };
+        responses: {
+            /** @description The project and the item's media file in it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItemAdded"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, one the principal may not see, or no such project of the principal's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `library_language_unset`: no project is given and the library has no language yet */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    applyLibraryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyLibraryEntry"];
+            };
+        };
+        responses: {
+            /** @description The item's text with the entry applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryText"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLibraryCover: {
+        parameters: {
+            query?: {
+                /** @description The bearer token, for media and image elements, which cannot send headers. */
+                token?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cover picture, a JPEG, PNG, GIF or WebP image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": number[];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, one the principal may not see, or an item without a cover */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    uploadLibraryCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The picture's bytes */
+        requestBody?: {
+            content: {
+                "application/octet-stream": unknown;
+            };
+        };
+        responses: {
+            /** @description The item with its new cover */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description The body is not a JPEG, PNG, GIF or WebP picture */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published; or `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `cover_too_large`: the picture is larger than 10 MiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    resetLibraryCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item with its automatic cover */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published; or `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description This server has no ffmpeg to render a video's frame (code `conversion_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setLibraryCoverFrame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryCoverFrame"];
+            };
+        };
+        responses: {
+            /** @description The item with its new cover */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description The item is not a video */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, or the video has no frame at that time */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published; or `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description This server has no ffmpeg to render the frame (code `conversion_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLibraryFile: {
+        parameters: {
+            query?: {
+                /** @description The bearer token, for media and image elements, which cannot send headers. */
+                token?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            /** @description The requested byte range */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": number[];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, or no file uploaded for it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The range lies outside the file */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    uploadLibraryFile: {
+        parameters: {
+            query: {
+                /** @description The uploaded file's original name, whose extension tells its type. */
+                file_name: string;
+            };
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The file's bytes */
+        requestBody?: {
+            content: {
+                "application/octet-stream": unknown;
+            };
+        };
+        responses: {
+            /** @description The item with its new file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description The file name is empty, the body was not as long as its `Content-Length`, a document could not be parsed, or the file of a published video or audio item could not be probed (`unreadable_file`) or has no audio track (`no_audio_track`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published; or `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `length_required`: the request has no `Content-Length` */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description A published video or audio item, and this server cannot probe media (code `conversion_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    proposeLibraryWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item's text with the proposed words */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryText"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    publishLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item, now being published */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description The item has no file or no segments */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_published` or `item_processing`: the item is already published or being published; or `uploads_unavailable`: this server keeps no library files */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description A video or audio item, and this server has no ffmpeg (code `conversion_unavailable`) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putLibraryWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+                /** @description The index of the segment */
+                segment_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibraryWord"][];
+            };
+        };
+        responses: {
+            /** @description The segment with its new words */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySegment"];
+                };
+            };
+            /** @description Words outside the text, off a character boundary, overlapping or out of order */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, or no such segment of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putLibrarySubtitles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibrarySubtitles"];
+            };
+        };
+        responses: {
+            /** @description The item's new text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryText"];
+                };
+            };
+            /** @description Subtitles that could not be parsed, or a document item, which takes no subtitles */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLibraryText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item's segments in order, with its chapter titles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryText"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item, or one that is not published and the principal does not manage the library */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    unpublishLibraryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The library item id */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item, now a draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryItem"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such item */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the item is being published */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    getLibrarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The library's settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySettings"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    putLibrarySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LibrarySettings"];
+            };
+        };
+        responses: {
+            /** @description The library's settings as they now stand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySettings"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the principal does not manage the library */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `library_has_items`: the library has items, so its language cannot change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     getOpenApiDocument: {
         parameters: {
             query?: never;
@@ -6853,7 +8835,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The id belongs to a flashcard of another project */
+            /** @description The id belongs to a flashcard of another project, or `library_flashcard`: to a flashcard made from a library item */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6911,6 +8893,15 @@ export interface operations {
             };
             /** @description No such flashcard in the project, or no such media file in it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `library_flashcard`: the flashcard was made from a library item, which fixes its content */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7036,13 +9027,31 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The same file, which the project already had */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaFileAdded"];
+                };
+            };
             /** @description The added media file */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MediaFile"];
+                    "application/json": components["schemas"]["MediaFileAdded"];
+                };
+            };
+            /** @description A `library` source, which only adding the library item makes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
             /** @description Missing or invalid token */
@@ -7609,7 +9618,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description No such media file, no file at its path, a browser-held file (code `not_resolvable`), or a file without audio */
+            /** @description No such media file, no file at its path, a browser-held file (code `not_resolvable`), a file without audio, or a library media file and a window that is not one of its cues (code `not_preprocessed`) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7781,7 +9790,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description No such media file, no file at its path, a browser-held file (code `not_resolvable`), or a file without video */
+            /** @description No such media file, no file at its path, a browser-held file (code `not_resolvable`), a file without video, or a library media file and a time that is not the screenshot time of one of its cues (code `not_preprocessed`) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7810,6 +9819,80 @@ export interface operations {
             };
             /** @description This server has no ffmpeg (code `conversion_unavailable`) */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createLibraryFlashcard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project id */
+                id: string;
+                /** @description The media file id */
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewLibraryFlashcard"];
+            };
+        };
+        responses: {
+            /** @description The saved flashcard */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Flashcard"];
+                };
+            };
+            /** @description The id is not 32 lowercase hexadecimal digits, or no such segment or word */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No such media file in the project, or its item is not published */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `not_library_media`: the media file is not from the library; or the id belongs to a flashcard of another project */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8395,7 +10478,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The selection was saved */
+            /** @description The selection was saved. For a media file from the library, the item's segments became the cues of the chosen tracks */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -8411,8 +10494,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The media file is from the library and the principal does not manage it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description No such media file in the project, or a named track is not on it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the media file is from a library item that is being published */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8528,7 +10629,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The token may not read local paths */
+            /** @description The token may not read local paths, or the media file is from the library and the principal does not manage it */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -8539,6 +10640,15 @@ export interface operations {
             };
             /** @description No such media file in the project, or no file at the given path */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the media file is from a library item that is being published */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8715,8 +10825,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The media file is from the library and the principal does not manage it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description No such media file in the project */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the media file is from a library item that is being published */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8765,8 +10893,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description The media file is from the library and the principal does not manage it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
             /** @description No such media file in the project */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `item_processing`: the media file is from a library item that is being published */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10284,20 +12430,27 @@ export interface operations {
     };
     listUsers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Text that the email addresses of the listed accounts contain, in any letter case. Every account matches when it is missing or blank. */
+                search?: string;
+                /** @description How many of the matching accounts to skip. Zero when missing. */
+                offset?: number;
+                /** @description How many accounts the page holds at most: 50 when missing, and never more than 200. */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Every account */
+            /** @description A page of the matching accounts and how many match in all */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AccountUser"][];
+                    "application/json": components["schemas"]["UsersPage"];
                 };
             };
             /** @description Missing or invalid token */
@@ -10518,6 +12671,69 @@ export interface operations {
             };
             /** @description `last_administrator`: the change would leave the server without an administrator account */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    setLibraryManager: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The account id */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLibraryManager"];
+            };
+        };
+        responses: {
+            /** @description The account with its new permission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountUser"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description `forbidden`: the token is not an administrator's */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description No account has this id */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

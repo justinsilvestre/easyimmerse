@@ -24,6 +24,7 @@ import type {
   AnkiDeletionsCleared,
   AnkiExportedRequest,
   AnkiPendingDeletions,
+  ApplyLibraryEntry,
   BatchLookupRequest,
   BatchLookupResponse,
   ConversionCacheBudget,
@@ -40,6 +41,14 @@ import type {
   ImportJobStatus,
   ImportStepRequest,
   ImportStepResponse,
+  LibraryItem,
+  LibraryItemAdded,
+  LibraryItemDraft,
+  LibraryListing,
+  LibrarySegment,
+  LibrarySettings,
+  LibraryText,
+  LibraryWord,
   LinkRemoteRequest,
   ListDictionariesResponse,
   ListFlashcardsResponse,
@@ -52,8 +61,10 @@ import type {
   LookupResponse,
   MediaAvailabilityResponse,
   MediaFile,
+  MediaFileAdded,
   MediaSourceJob,
   NewFlashcard,
+  NewLibraryFlashcard,
   PairingCode,
   ParseTimedTextRequest,
   PlaybackMethodRequest,
@@ -73,6 +84,7 @@ import type {
   ReviewSummary,
   ServerAuthInfo,
   SessionList,
+  SetLibraryManager,
   SetUserRoleRequest,
   SourceStepRequest,
   SourceStepResponse,
@@ -88,6 +100,7 @@ import type {
   TracksResponse,
   TranslationDocumentSelection,
   UploadChoiceRequest,
+  UsersPage,
   WaveformResponse,
 } from "@easyimmerse/types";
 import type { BaseQueryApi, QueryReturnValue } from "@reduxjs/toolkit/query";
@@ -113,6 +126,15 @@ import {
   isQuerySubscribed,
   type SubscriptionActions,
 } from "./isQuerySubscribed.ts";
+import {
+  type LibraryCoverUploadArgs,
+  uploadLibraryCover,
+} from "./libraryCoverUpload.ts";
+import {
+  type LibraryFileUploadArgs,
+  uploadLibraryFile,
+} from "./libraryFileUpload.ts";
+import { followLibraryItemFetch } from "./libraryItemPolling.ts";
 import { loadLicenseNotices } from "./loadLicenseNotices.ts";
 import { lookupsInBatchReach } from "./lookupBatches.ts";
 import { lookupResponseAt } from "./lookupResponseAt.ts";
@@ -181,6 +203,9 @@ type TranslationDocumentArgs = MediaFileArgs & {
 
 type UploadChoiceArgs = MediaFileArgs & { isUploadChosen: boolean };
 
+/** A page of the accounts of the server that `via` names whose email address contains `search`, counting pages from zero. */
+type ListUsersArgs = { via: AccountVia; search: string; page: number };
+
 type CreateUserArgs = { via: AccountVia; request: CreateUserRequest };
 
 type UserRoleArgs = {
@@ -221,6 +246,28 @@ type ReviewHoldArgs = {
   hold: ReviewHoldKind;
 };
 
+type LibraryItemArgs = { itemId: string; draft: LibraryItemDraft };
+
+type LibraryCoverFrameArgs = { itemId: string; atMs: number };
+
+type AddLibraryItemArgs = { itemId: string; projectId: string | null };
+
+type LibraryFlashcardArgs = MediaFileArgs & { card: NewLibraryFlashcard };
+
+type LibraryWordsArgs = {
+  itemId: string;
+  segmentIndex: number;
+  words: readonly LibraryWord[];
+};
+
+type ApplyLibraryEntryArgs = { itemId: string; apply: ApplyLibraryEntry };
+
+type LibraryManagerArgs = {
+  via: AccountVia;
+  userId: string;
+  managesLibrary: boolean;
+};
+
 type AnkiExportedArgs = {
   projectId: string;
   flashcardIds: readonly string[];
@@ -243,11 +290,21 @@ const lookupContextQuery = (
  */
 export const lookupCacheSeconds = 300;
 
+/** How many accounts `listUsers` asks for on a page. */
+export const usersPageSize = 50;
+
 const mediaFilePath = ({ projectId, mediaFileId }: MediaFileArgs) =>
   `/projects/${projectId}/media/${mediaFileId}`;
 
 const subtitleTracksTag = ({ mediaFileId }: MediaFileArgs) =>
   [{ type: "SubtitleTracks", id: mediaFileId }] as const;
+
+/**
+ * The tags a change of a media file's subtitle tracks invalidates.
+ * A media file from the library that its manager prepares takes the item's text from them, so the library is fetched again too.
+ */
+const subtitleChangeTags = (args: MediaFileArgs) =>
+  [...subtitleTracksTag(args), "Library"] as const;
 
 const alignmentsTag = ({ mediaFileId }: MediaFileArgs) =>
   [{ type: "Alignments", id: mediaFileId }] as const;
@@ -366,6 +423,68 @@ const mediaFileAddedTags = (projectId: string) =>
     "Projects",
   ] as const;
 
+const libraryItemPath = (itemId: string) =>
+  `/library/items/${encodeURIComponent(itemId)}`;
+
+/** The tag of the library's listing, which every change to an item makes stale. */
+const libraryListTag = { type: "Library", id: "list" } as const;
+
+const librarySettingsTag = { type: "Library", id: "settings" } as const;
+
+const libraryItemTag = (itemId: string) =>
+  ({ type: "Library", id: itemId }) as const;
+
+const libraryTextTag = (itemId: string) =>
+  ({ type: "Library", id: `${itemId}/text` }) as const;
+
+/** Puts the item a change answered with into its cache entry at once, as the library management screen shows it. */
+async function cacheLibraryItem(
+  dispatch: (action: unknown) => unknown,
+  queryFulfilled: Promise<{ data: LibraryItem }>,
+) {
+  const result = await queryFulfilled.catch(() => null);
+  if (result === null) return;
+  dispatch(
+    backendApi.util.upsertQueryData(
+      "getLibraryItem",
+      result.data.id,
+      result.data,
+    ),
+  );
+}
+
+/** Puts the text a change answered with into the item's cache entry at once. */
+async function cacheLibraryText(
+  dispatch: (action: unknown) => unknown,
+  itemId: string,
+  queryFulfilled: Promise<{ data: LibraryText }>,
+) {
+  const result = await queryFulfilled.catch(() => null);
+  if (result === null) return;
+  dispatch(
+    backendApi.util.upsertQueryData("getLibraryText", itemId, result.data),
+  );
+}
+
+/** Puts the segment whose words a change set into the item's cached text, in place of the segment before it. */
+async function cacheLibrarySegment(
+  dispatch: (action: unknown) => unknown,
+  itemId: string,
+  queryFulfilled: Promise<{ data: LibrarySegment }>,
+) {
+  const result = await queryFulfilled.catch(() => null);
+  if (result === null) return;
+  const saved = result.data;
+  dispatch(
+    backendApi.util.updateQueryData("getLibraryText", itemId, (text) => {
+      const index = text.segments.findIndex(
+        (each) => each.index === saved.index,
+      );
+      if (index >= 0) text.segments[index] = saved;
+    }),
+  );
+}
+
 /** The path under which the built-in server forwards account routes to the remote it is linked to. */
 const linkedRemotePrefix = "/sync/remote";
 
@@ -434,6 +553,7 @@ export const backendApi = createApi({
     "SyncStatus",
     "SyncConflicts",
     "StorageStatus",
+    "Library",
   ],
   endpoints: (build) => ({
     listProjects: build.query<ListProjectsResponse, void>({
@@ -670,7 +790,8 @@ export const backendApi = createApi({
         { type: "MediaFiles", id: projectId },
       ],
     }),
-    addMediaFile: build.mutation<MediaFile, AddMediaFileArgs>({
+    /** Adds a media file to the project, or returns the same file when the project already has it. */
+    addMediaFile: build.mutation<MediaFileAdded, AddMediaFileArgs>({
       query: ({ projectId, request }) => ({
         method: "POST",
         path: `/projects/${projectId}/media`,
@@ -678,8 +799,9 @@ export const backendApi = createApi({
       }),
       async onQueryStarted({ projectId }, { dispatch, queryFulfilled }) {
         const result = await queryFulfilled.catch(() => null);
-        if (result !== null)
-          listMediaFileAtOnce(dispatch, projectId, result.data);
+        if (result === null) return;
+        const { was_already_in_project: _, ...added } = result.data;
+        listMediaFileAtOnce(dispatch, projectId, added);
       },
       invalidatesTags: (_result, _error, { projectId }) =>
         mediaFileAddedTags(projectId),
@@ -878,7 +1000,7 @@ export const backendApi = createApi({
         path: `${mediaFilePath(args)}/subtitles`,
         body: { kind: "json", value: request },
       }),
-      invalidatesTags: (_result, _error, args) => subtitleTracksTag(args),
+      invalidatesTags: (_result, _error, args) => subtitleChangeTags(args),
     }),
     getSubtitleCues: build.query<TimedTextTrack, SubtitleTrackArgs>({
       query: ({ trackId, ...args }) => ({
@@ -908,7 +1030,7 @@ export const backendApi = createApi({
         );
         await queryFulfilled.catch(patch.undo);
       },
-      invalidatesTags: (_result, _error, args) => subtitleTracksTag(args),
+      invalidatesTags: (_result, _error, args) => subtitleChangeTags(args),
     }),
     /** A document's alignments with its audio and its translation, newest first. */
     listAlignments: build.query<AlignmentsResponse, MediaFileArgs>({
@@ -1247,6 +1369,229 @@ export const backendApi = createApi({
         path: accountPath(via, "/auth/server"),
       }),
     }),
+    /** What holds for the whole library, such as the language its media are in. */
+    getLibrarySettings: build.query<LibrarySettings, void>({
+      query: () => ({ method: "GET", path: "/library/settings" }),
+      providesTags: [librarySettingsTag],
+    }),
+    /** Replaces the library's settings, which the server refuses while the library has any item, and caches the answer at once. */
+    putLibrarySettings: build.mutation<LibrarySettings, LibrarySettings>({
+      query: (settings) => ({
+        method: "PUT",
+        path: "/library/settings",
+        body: { kind: "json", value: settings },
+      }),
+      async onQueryStarted(_settings, { dispatch, queryFulfilled }) {
+        const result = await queryFulfilled.catch(() => null);
+        if (result === null) return;
+        dispatch(
+          backendApi.util.upsertQueryData(
+            "getLibrarySettings",
+            undefined,
+            result.data,
+          ),
+        );
+      },
+    }),
+    /** The library's items: the published ones, or every item for a library manager. */
+    listLibraryItems: build.query<LibraryListing, void>({
+      query: () => ({ method: "GET", path: "/library/items" }),
+      providesTags: (result) => [
+        libraryListTag,
+        ...(result?.items ?? []).map(({ id }) => libraryItemTag(id)),
+      ],
+    }),
+    /** One item of the library, fetched again every two seconds while it is being prepared for publishing, after which its listing and text are fetched again. */
+    getLibraryItem: build.query<LibraryItem, string>({
+      query: (itemId) => ({ method: "GET", path: libraryItemPath(itemId) }),
+      providesTags: (_result, _error, itemId) => [libraryItemTag(itemId)],
+      async onQueryStarted(
+        itemId,
+        { dispatch, getCacheEntry, queryFulfilled },
+      ) {
+        await followLibraryItemFetch(
+          { getCacheEntry, queryFulfilled },
+          () =>
+            dispatch(
+              backendApi.endpoints.getLibraryItem.initiate(itemId, {
+                subscribe: false,
+                forceRefetch: true,
+              }),
+            ),
+          // Publishing fills in the screenshot times of the text, and the listing shows the new status.
+          () =>
+            dispatch(
+              backendApi.util.invalidateTags([
+                libraryListTag,
+                libraryTextTag(itemId),
+              ]),
+            ),
+        );
+      },
+    }),
+    /** The subtitle cues or paragraphs of a library item, with the words the library manager set. */
+    getLibraryText: build.query<LibraryText, string>({
+      query: (itemId) => ({
+        method: "GET",
+        path: `${libraryItemPath(itemId)}/text`,
+      }),
+      providesTags: (_result, _error, itemId) => [libraryTextTag(itemId)],
+    }),
+    /** Adds a library item to a project, or to a project made for it when `projectId` is null. Adding it again returns the same media file. */
+    addLibraryItem: build.mutation<LibraryItemAdded, AddLibraryItemArgs>({
+      query: ({ itemId, projectId }) => ({
+        method: "POST",
+        path: `${libraryItemPath(itemId)}/add`,
+        body: { kind: "json", value: { project_id: projectId } },
+      }),
+      invalidatesTags: (result) =>
+        result ? mediaFileAddedTags(result.project_id) : [],
+    }),
+    /** Makes a flashcard from a word or a segment of a library media file, which the server fills from the item's text. */
+    createLibraryFlashcard: build.mutation<Flashcard, LibraryFlashcardArgs>({
+      query: ({ card, ...file }) => ({
+        method: "POST",
+        path: `${mediaFilePath(file)}/library-flashcards`,
+        body: { kind: "json", value: card },
+      }),
+      async onQueryStarted({ projectId }, { dispatch, queryFulfilled }) {
+        await listSavedFlashcard(dispatch, projectId, queryFulfilled);
+      },
+      invalidatesTags: (_result, _error, { projectId }) => [
+        { type: "Flashcards", id: projectId },
+        { type: "AnkiPendingDeletions", id: projectId },
+        { type: "Projects", id: projectId },
+        "Projects",
+        { type: "Review", id: projectId },
+      ],
+    }),
+    /** Creates a draft item of the library. */
+    createLibraryItem: build.mutation<LibraryItem, LibraryItemDraft>({
+      query: (draft) => ({
+        method: "POST",
+        path: "/library/items",
+        body: { kind: "json", value: draft },
+      }),
+      async onQueryStarted(_draft, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
+    /** Changes the title, description, translation language, kind, difficulty or tags of a library item. */
+    updateLibraryItem: build.mutation<LibraryItem, LibraryItemArgs>({
+      query: ({ itemId, draft }) => ({
+        method: "PUT",
+        path: libraryItemPath(itemId),
+        body: { kind: "json", value: draft },
+      }),
+      async onQueryStarted(_args, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
+    deleteLibraryItem: build.mutation<void, string>({
+      query: (itemId) => ({ method: "DELETE", path: libraryItemPath(itemId) }),
+      invalidatesTags: [libraryListTag],
+    }),
+    /** Uploads the media or text file of a library item, which a browser holds. A text file's paragraphs become the item's text. */
+    uploadLibraryFile: build.mutation<LibraryItem, LibraryFileUploadArgs>({
+      queryFn: (args, api, _options, baseQuery) =>
+        uploadLibraryFile(args, api.extra as BackendThunkExtra, baseQuery),
+      invalidatesTags: (_result, _error, { itemId }) => [
+        libraryListTag,
+        libraryItemTag(itemId),
+        libraryTextTag(itemId),
+      ],
+    }),
+    /** Makes a picture that a browser holds the cover of a library item. */
+    uploadLibraryCover: build.mutation<LibraryItem, LibraryCoverUploadArgs>({
+      queryFn: (args, api, _options, baseQuery) =>
+        uploadLibraryCover(args, api.extra as BackendThunkExtra, baseQuery),
+      async onQueryStarted(_args, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
+    /** Takes a video item's cover from the frame at the given time. */
+    setLibraryCoverFrame: build.mutation<LibraryItem, LibraryCoverFrameArgs>({
+      query: ({ itemId, atMs }) => ({
+        method: "PUT",
+        path: `${libraryItemPath(itemId)}/cover/frame`,
+        body: { kind: "json", value: { at_ms: atMs } },
+      }),
+      async onQueryStarted(_args, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
+    /** Gives a library item its automatic cover again: a video's first line, or an EPUB file's own cover. */
+    resetLibraryCover: build.mutation<LibraryItem, string>({
+      query: (itemId) => ({
+        method: "DELETE",
+        path: `${libraryItemPath(itemId)}/cover`,
+      }),
+      async onQueryStarted(_itemId, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
+    /** Fills the segments that have no words yet with words from the library manager's own dictionaries. */
+    proposeLibraryWords: build.mutation<LibraryText, string>({
+      query: (itemId) => ({
+        method: "POST",
+        path: `${libraryItemPath(itemId)}/proposed-words`,
+      }),
+      async onQueryStarted(itemId, { dispatch, queryFulfilled }) {
+        await cacheLibraryText(dispatch, itemId, queryFulfilled);
+      },
+    }),
+    /** Gives one entry to every word of an item written as `apply.word_text` says, in every segment. */
+    applyLibraryEntry: build.mutation<LibraryText, ApplyLibraryEntryArgs>({
+      query: ({ itemId, apply }) => ({
+        method: "POST",
+        path: `${libraryItemPath(itemId)}/apply-entry`,
+        body: { kind: "json", value: apply },
+      }),
+      async onQueryStarted({ itemId }, { dispatch, queryFulfilled }) {
+        await cacheLibraryText(dispatch, itemId, queryFulfilled);
+      },
+      invalidatesTags: (_result, _error, { itemId }) => [
+        libraryTextTag(itemId),
+      ],
+    }),
+    /** Sets the words of one segment, with the entry of each. */
+    putLibraryWords: build.mutation<LibrarySegment, LibraryWordsArgs>({
+      query: ({ itemId, segmentIndex, words }) => ({
+        method: "PUT",
+        path: `${libraryItemPath(itemId)}/segments/${segmentIndex}/words`,
+        body: { kind: "json", value: words },
+      }),
+      async onQueryStarted({ itemId }, { dispatch, queryFulfilled }) {
+        await cacheLibrarySegment(dispatch, itemId, queryFulfilled);
+      },
+    }),
+    /** Starts preparing a library item's clips, screenshots and cover. The item shows as processing until they are ready. */
+    publishLibraryItem: build.mutation<LibraryItem, string>({
+      query: (itemId) => ({
+        method: "POST",
+        path: `${libraryItemPath(itemId)}/publish`,
+      }),
+      async onQueryStarted(_itemId, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
+    /** Hides a library item from learners again, as a draft. */
+    unpublishLibraryItem: build.mutation<LibraryItem, string>({
+      query: (itemId) => ({
+        method: "POST",
+        path: `${libraryItemPath(itemId)}/unpublish`,
+      }),
+      async onQueryStarted(_itemId, { dispatch, queryFulfilled }) {
+        await cacheLibraryItem(dispatch, queryFulfilled);
+      },
+      invalidatesTags: [libraryListTag],
+    }),
     /** Who the token used on the server that `via` names belongs to: the owner of the machine the server runs on, or an account. */
     getCurrentPrincipal: build.query<CurrentPrincipal, AccountVia>({
       query: (via) => ({ method: "GET", path: accountPath(via, "/auth/me") }),
@@ -1256,9 +1601,17 @@ export const backendApi = createApi({
     logOut: build.mutation<void, void>({
       query: () => ({ method: "POST", path: "/auth/logout" }),
     }),
-    /** The accounts of the server that `via` names, which only an administrator may list. */
-    listUsers: build.query<AccountUser[], AccountVia>({
-      query: (via) => ({ method: "GET", path: accountPath(via, "/users") }),
+    /** A page of the accounts of the server that `via` names, which only an administrator may list. */
+    listUsers: build.query<UsersPage, ListUsersArgs>({
+      query: ({ via, search, page }) => ({
+        method: "GET",
+        path: accountPath(via, "/users"),
+        query: {
+          ...(search.trim() === "" ? {} : { search: search.trim() }),
+          offset: String(page * usersPageSize),
+          limit: String(usersPageSize),
+        },
+      }),
       providesTags: ["Users"],
     }),
     createUser: build.mutation<AccountUser, CreateUserArgs>({
@@ -1276,6 +1629,24 @@ export const backendApi = createApi({
         body: { kind: "json", value: body },
       }),
       // The account may be the app's own, whose role the account settings screen shows.
+      invalidatesTags: ["Users", "CurrentPrincipal"],
+    }),
+    /** Lets an account on the server that `via` names manage the library, or stops it, as only an administrator may. */
+    setLibraryManager: build.mutation<AccountUser, LibraryManagerArgs>({
+      query: ({ via, userId, managesLibrary }) => ({
+        method: "PUT",
+        path: accountPath(
+          via,
+          `/users/${encodeURIComponent(userId)}/library-manager`,
+        ),
+        body: {
+          kind: "json",
+          value: {
+            manages_library: managesLibrary,
+          } satisfies SetLibraryManager,
+        },
+      }),
+      // The account may be the app's own, whose "Manage library" button depends on it.
       invalidatesTags: ["Users", "CurrentPrincipal"],
     }),
     deleteUser: build.mutation<void, UserArgs>({
@@ -1424,6 +1795,24 @@ export const {
   useListReviewCountsQuery,
   useCurrentPairingCodeQuery,
   useIssuePairingCodeMutation,
+  useGetLibrarySettingsQuery,
+  usePutLibrarySettingsMutation,
+  useListLibraryItemsQuery,
+  useGetLibraryItemQuery,
+  useGetLibraryTextQuery,
+  useAddLibraryItemMutation,
+  useCreateLibraryItemMutation,
+  useUpdateLibraryItemMutation,
+  useDeleteLibraryItemMutation,
+  useUploadLibraryFileMutation,
+  useUploadLibraryCoverMutation,
+  useSetLibraryCoverFrameMutation,
+  useResetLibraryCoverMutation,
+  useProposeLibraryWordsMutation,
+  useApplyLibraryEntryMutation,
+  usePutLibraryWordsMutation,
+  usePublishLibraryItemMutation,
+  useUnpublishLibraryItemMutation,
 } = backendApi;
 
 type BackendState = Parameters<

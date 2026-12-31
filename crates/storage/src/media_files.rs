@@ -1,3 +1,4 @@
+use easyimmerse_core::library::LibraryItemId;
 use easyimmerse_core::media_file::{MediaFile, MediaFileId, MediaFileSource, MediaOrigin};
 use easyimmerse_core::project::ProjectId;
 use easyimmerse_core::providers::media_source::MediaLocator;
@@ -62,6 +63,91 @@ pub fn get_media_file(conn: &Connection, id: &MediaFileId) -> Result<MediaFile, 
     )
     .optional()?
     .ok_or_else(|| StorageError::MediaFileNotFound(id.0.clone()))
+}
+
+/// Finds the project's media file of the library item, the oldest when there are several.
+pub fn find_library_media_file(
+    conn: &Connection,
+    project_id: &ProjectId,
+    item_id: &LibraryItemId,
+) -> Result<Option<MediaFile>, StorageError> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {SELECTED_COLUMNS} FROM media_files \
+                 WHERE project_id = ?1 AND source_kind = 'library' AND source_path = ?2 \
+                 ORDER BY created_at_ms, rowid LIMIT 1"
+            ),
+            params![project_id.0, item_id.0],
+            read_media_file,
+        )
+        .optional()?)
+}
+
+/// Finds the project's media file that is the same file as the given one: a file at the same path,
+/// a browser file of the same name, size and modification time, or the same library item.
+pub fn find_same_media_file(
+    conn: &Connection,
+    project_id: &ProjectId,
+    name: &str,
+    source: &MediaFileSource,
+) -> Result<Option<MediaFile>, StorageError> {
+    let (source_kind, source_path, size, last_modified_ms) = source_columns(source);
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {SELECTED_COLUMNS} FROM media_files \
+                 WHERE project_id = ?1 AND source_kind = ?2 AND source_path IS ?3 \
+                 AND browser_file_size IS ?4 AND browser_file_last_modified_ms IS ?5 \
+                 AND (source_kind != 'browser_file' OR name = ?6) \
+                 ORDER BY created_at_ms, rowid LIMIT 1"
+            ),
+            params![
+                project_id.0,
+                source_kind,
+                source_path,
+                size,
+                last_modified_ms,
+                name
+            ],
+            read_media_file,
+        )
+        .optional()?)
+}
+
+/// Finds the owner's media file of the library item in any of its projects, the one in the project opened last when there are several.
+pub fn find_owners_library_media_file(
+    conn: &Connection,
+    owner: &OwnerId,
+    item_id: &LibraryItemId,
+) -> Result<Option<MediaFile>, StorageError> {
+    Ok(conn
+        .query_row(
+            &format!(
+                "SELECT {SELECTED_COLUMNS} FROM media_files \
+                 WHERE source_kind = 'library' AND source_path = ?2 \
+                 AND project_id IN (SELECT id FROM projects WHERE owner_id = ?1) \
+                 ORDER BY (SELECT last_opened_at_ms FROM projects p WHERE p.id = media_files.project_id) DESC, \
+                 created_at_ms DESC, rowid DESC LIMIT 1"
+            ),
+            params![owner.0, item_id.0],
+            read_media_file,
+        )
+        .optional()?)
+}
+
+/// Stores the track choice of every media file of the library item, in any project; `None` clears it.
+pub fn set_library_media_track_selection_json(
+    conn: &Connection,
+    item_id: &LibraryItemId,
+    track_selection_json: Option<&str>,
+) -> Result<(), StorageError> {
+    conn.execute(
+        "UPDATE media_files SET track_selection_json = ?2 \
+         WHERE source_kind = 'library' AND source_path = ?1",
+        params![item_id.0, track_selection_json],
+    )?;
+    Ok(())
 }
 
 /// Adds a media file to a project and returns it with its new id and creation time.
@@ -147,7 +233,7 @@ pub fn set_track_selection_json(
 pub fn list_referenced_source_paths(conn: &Connection) -> Result<Vec<String>, StorageError> {
     let mut statement = conn.prepare(
         "SELECT DISTINCT source_path FROM media_files \
-         WHERE source_path IS NOT NULL ORDER BY source_path",
+         WHERE source_kind = 'path' AND source_path IS NOT NULL ORDER BY source_path",
     )?;
     let paths = statement
         .query_map([], |row| row.get(0))?
@@ -215,6 +301,7 @@ fn source_columns(
             Some(to_stored_integer(*size)),
             Some(to_stored_integer(*last_modified_ms)),
         ),
+        MediaFileSource::Library { item_id } => ("library", Some(&item_id.0), None, None),
     }
 }
 
@@ -249,6 +336,9 @@ fn read_source(row: &Row) -> rusqlite::Result<MediaFileSource> {
         "browser_file" => Ok(MediaFileSource::BrowserFile {
             size: read_unsigned(row, 5)?,
             last_modified_ms: read_unsigned(row, 6)?,
+        }),
+        "library" => Ok(MediaFileSource::Library {
+            item_id: LibraryItemId(row.get(4)?),
         }),
         other => Err(rusqlite::Error::InvalidColumnType(
             3,
@@ -285,6 +375,12 @@ mod tests {
         MediaFileSource::BrowserFile {
             size: 1234,
             last_modified_ms: 5678,
+        }
+    }
+
+    fn library_source() -> MediaFileSource {
+        MediaFileSource::Library {
+            item_id: LibraryItemId("item-1".to_string()),
         }
     }
 
@@ -389,6 +485,191 @@ mod tests {
             storage.get_media_file(&added.id).unwrap().source,
             browser_source()
         );
+    }
+
+    #[test]
+    fn round_trips_a_library_source() {
+        let storage = seeded_storage();
+        let added = storage
+            .add_media_file(&project(), "Film", &library_source())
+            .unwrap();
+        assert_eq!(
+            storage.get_media_file(&added.id).unwrap().source,
+            library_source()
+        );
+    }
+
+    fn browser_source_modified_at(last_modified_ms: u64) -> MediaFileSource {
+        MediaFileSource::BrowserFile {
+            size: 1234,
+            last_modified_ms,
+        }
+    }
+
+    #[test]
+    fn finds_the_media_file_at_the_same_path() {
+        let storage = seeded_storage();
+        let added = storage
+            .add_media_file(&project(), "a.mp4", &path_source("/a.mp4"))
+            .unwrap();
+        let found = storage
+            .find_same_media_file(&project(), "renamed.mp4", &path_source("/a.mp4"))
+            .unwrap();
+        assert_eq!(found, Some(added));
+    }
+
+    #[test]
+    fn finds_no_media_file_of_the_same_name_at_another_path() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(&project(), "a.mp4", &path_source("/one/a.mp4"))
+            .unwrap();
+        let found = storage
+            .find_same_media_file(&project(), "a.mp4", &path_source("/two/a.mp4"))
+            .unwrap();
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn finds_the_browser_file_of_the_same_name_size_and_modification_time() {
+        let storage = seeded_storage();
+        let added = storage
+            .add_media_file(&project(), "b.webm", &browser_source())
+            .unwrap();
+        let found = storage
+            .find_same_media_file(&project(), "b.webm", &browser_source())
+            .unwrap();
+        assert_eq!(found, Some(added));
+    }
+
+    #[test]
+    fn finds_no_browser_file_of_the_same_name_modified_at_another_time() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(&project(), "b.webm", &browser_source_modified_at(1))
+            .unwrap();
+        let found = storage
+            .find_same_media_file(&project(), "b.webm", &browser_source_modified_at(2))
+            .unwrap();
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn finds_no_browser_file_of_another_name() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(&project(), "b.webm", &browser_source())
+            .unwrap();
+        let found = storage
+            .find_same_media_file(&project(), "c.webm", &browser_source())
+            .unwrap();
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn finds_no_media_file_at_the_same_path_in_another_project() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(
+                &ProjectId("placeholder-2".to_string()),
+                "a.mp4",
+                &path_source("/a.mp4"),
+            )
+            .unwrap();
+        let found = storage
+            .find_same_media_file(&project(), "a.mp4", &path_source("/a.mp4"))
+            .unwrap();
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn finds_the_media_file_of_a_library_item() {
+        let storage = seeded_storage();
+        let added = storage
+            .add_media_file(&project(), "Film", &library_source())
+            .unwrap();
+        let found = storage
+            .find_library_media_file(&project(), &LibraryItemId("item-1".to_string()))
+            .unwrap();
+        assert_eq!(found, Some(added));
+    }
+
+    #[test]
+    fn finds_no_library_media_file_in_another_project() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(&project(), "Film", &library_source())
+            .unwrap();
+        let found = storage
+            .find_library_media_file(
+                &ProjectId("placeholder-2".to_string()),
+                &LibraryItemId("item-1".to_string()),
+            )
+            .unwrap();
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn finds_the_owners_media_file_of_a_library_item() {
+        let storage = seeded_storage();
+        let added = storage
+            .add_media_file(&project(), "Film", &library_source())
+            .unwrap();
+        let found = storage
+            .find_owners_library_media_file(
+                &OwnerId::launch(),
+                &LibraryItemId("item-1".to_string()),
+            )
+            .unwrap();
+        assert_eq!(found, Some(added));
+    }
+
+    #[test]
+    fn finds_no_media_file_of_a_library_item_for_another_owner() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(&project(), "Film", &library_source())
+            .unwrap();
+        let other = crate::review_test_support::account_owner(&storage);
+        let found = storage
+            .find_owners_library_media_file(&other, &LibraryItemId("item-1".to_string()))
+            .unwrap();
+        assert_eq!(found, None);
+    }
+
+    #[test]
+    fn stores_the_track_choice_of_every_media_file_of_a_library_item() {
+        let storage = seeded_storage();
+        let added = storage
+            .add_media_file(
+                &ProjectId("placeholder-2".to_string()),
+                "Film",
+                &library_source(),
+            )
+            .unwrap();
+        let json = r#"{"video":0,"audio":2}"#;
+        storage
+            .set_library_media_track_selection_json(
+                &LibraryItemId("item-1".to_string()),
+                Some(json),
+            )
+            .unwrap();
+        assert_eq!(
+            storage
+                .get_media_file(&added.id)
+                .unwrap()
+                .track_selection_json,
+            Some(json.to_string())
+        );
+    }
+
+    #[test]
+    fn leaves_library_items_out_of_the_referenced_paths() {
+        let storage = seeded_storage();
+        storage
+            .add_media_file(&project(), "Film", &library_source())
+            .unwrap();
+        assert!(storage.list_referenced_source_paths().unwrap().is_empty());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use easyimmerse_core::account::{AccountRole, AccountUser};
+use easyimmerse_core::account::{AccountRole, AccountUser, UsersPage};
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 
 use crate::error::StorageError;
@@ -12,9 +12,10 @@ pub struct StoredUser {
     pub password_hash: String,
 }
 
-pub const USER_COLUMNS: &str = "u.id, u.email, u.role, u.created_at_ms, u.email_confirmed_at_ms";
+pub const USER_COLUMNS: &str =
+    "u.id, u.email, u.role, u.created_at_ms, u.email_confirmed_at_ms, u.manages_library";
 /// How many columns `USER_COLUMNS` names, which is the index of the first column after them.
-pub const USER_COLUMN_COUNT: usize = 5;
+pub const USER_COLUMN_COUNT: usize = 6;
 
 /// Creates an account, together with the owner of its data, in one transaction,
 /// unless one already has the email address in any letter case.
@@ -87,6 +88,35 @@ pub fn list_users(conn: &Connection) -> Result<Vec<AccountUser>, StorageError> {
     Ok(users)
 }
 
+/// Which accounts match a search for an email address: those whose address contains `?1` in any ASCII letter case, or all of them when it is empty.
+const EMAIL_SEARCH: &str = "(?1 = '' OR instr(lower(u.email), lower(?1)) > 0)";
+
+/// Lists, oldest first, `limit` of the accounts whose email address contains the search, after skipping `offset` of them,
+/// together with how many match it in all.
+pub fn list_users_page(
+    conn: &Connection,
+    search: &str,
+    offset: u64,
+    limit: u64,
+) -> Result<UsersPage, StorageError> {
+    let mut statement = conn.prepare(&format!(
+        "SELECT {USER_COLUMNS} FROM users u WHERE {EMAIL_SEARCH} \
+         ORDER BY u.created_at_ms, u.rowid LIMIT ?2 OFFSET ?3"
+    ))?;
+    let users = statement
+        .query_map(
+            params![search, to_stored_integer(limit), to_stored_integer(offset)],
+            read_user,
+        )?
+        .collect::<Result<_, _>>()?;
+    let total = conn.query_row(
+        &format!("SELECT count(*) FROM users u WHERE {EMAIL_SEARCH}"),
+        params![search],
+        |row| read_unsigned(row, 0),
+    )?;
+    Ok(UsersPage { users, total })
+}
+
 /// Changes an account's role, unless that would leave no administrator account.
 pub fn set_user_role(
     conn: &mut Connection,
@@ -107,6 +137,22 @@ pub fn set_user_role(
     let user = get_user(&transaction, id)?;
     transaction.commit()?;
     Ok(user)
+}
+
+/// Lets the account manage the server's library, or stops it.
+pub fn set_library_manager(
+    conn: &Connection,
+    id: &str,
+    manages_library: bool,
+) -> Result<AccountUser, StorageError> {
+    let updated = conn.execute(
+        "UPDATE users SET manages_library = ?2 WHERE id = ?1",
+        params![id, manages_library],
+    )?;
+    if updated == 0 {
+        return Err(StorageError::UserNotFound(id.to_string()));
+    }
+    get_user(conn, id)
 }
 
 /// Replaces the password hash of an account and ends all of its sessions, in one transaction.
@@ -190,12 +236,13 @@ pub fn read_user(row: &Row) -> rusqlite::Result<AccountUser> {
         })?,
         created_at_ms: read_unsigned(row, 3)?,
         email_confirmed_at_ms: read_optional_unsigned(row, 4)?,
+        manages_library: row.get(5)?,
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use easyimmerse_core::account::AccountRole;
+    use easyimmerse_core::account::{AccountRole, UsersPage};
     use rusqlite::TransactionBehavior;
 
     use crate::{Storage, StorageError};
@@ -258,6 +305,58 @@ mod tests {
         assert_eq!(emails, ["first@example.com", "second@example.com"]);
     }
 
+    /// A storage with accounts whose email addresses are `user0@example.com` and so on, created in that order.
+    fn storage_with_users(count: usize) -> Storage {
+        let storage = Storage::open_in_memory().unwrap();
+        for index in 0..count {
+            storage
+                .create_user(
+                    &format!("user{index}@example.com"),
+                    "hash",
+                    AccountRole::LibraryUser,
+                )
+                .unwrap();
+        }
+        storage
+    }
+
+    fn emails_of(page: &UsersPage) -> Vec<&str> {
+        page.users.iter().map(|user| user.email.as_str()).collect()
+    }
+
+    #[test]
+    fn lists_a_page_of_users_after_the_offset() {
+        let storage = storage_with_users(5);
+        let page = storage.list_users_page("", 2, 2).unwrap();
+        assert_eq!(emails_of(&page), ["user2@example.com", "user3@example.com"]);
+    }
+
+    #[test]
+    fn counts_every_user_beside_a_page() {
+        let storage = storage_with_users(5);
+        assert_eq!(storage.list_users_page("", 2, 2).unwrap().total, 5);
+    }
+
+    #[test]
+    fn lists_the_users_whose_email_contains_the_search_in_any_letter_case() {
+        let storage = storage_with_users(12);
+        let page = storage.list_users_page("USER1", 0, 10).unwrap();
+        assert_eq!(
+            emails_of(&page),
+            [
+                "user1@example.com",
+                "user10@example.com",
+                "user11@example.com"
+            ]
+        );
+    }
+
+    #[test]
+    fn counts_only_the_users_matching_the_search() {
+        let storage = storage_with_users(12);
+        assert_eq!(storage.list_users_page("user1", 0, 1).unwrap().total, 3);
+    }
+
     #[test]
     fn sets_a_users_role() {
         let storage = Storage::open_in_memory().unwrap();
@@ -274,6 +373,27 @@ mod tests {
     fn reports_setting_the_role_of_an_unknown_user() {
         let storage = Storage::open_in_memory().unwrap();
         let result = storage.set_user_role("missing", AccountRole::Privileged);
+        assert!(matches!(result, Err(StorageError::UserNotFound(_))));
+    }
+
+    #[test]
+    fn a_new_user_does_not_manage_the_library() {
+        let storage = storage_with_user("reader@example.com");
+        assert!(!storage.list_users().unwrap()[0].manages_library);
+    }
+
+    #[test]
+    fn lets_a_user_manage_the_library() {
+        let storage = storage_with_user("reader@example.com");
+        let id = storage.list_users().unwrap()[0].id.clone();
+        storage.set_library_manager(&id, true).unwrap();
+        assert!(storage.get_user(&id).unwrap().manages_library);
+    }
+
+    #[test]
+    fn reports_letting_an_unknown_user_manage_the_library() {
+        let storage = Storage::open_in_memory().unwrap();
+        let result = storage.set_library_manager("missing", true);
         assert!(matches!(result, Err(StorageError::UserNotFound(_))));
     }
 
