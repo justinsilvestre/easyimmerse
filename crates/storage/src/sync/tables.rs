@@ -45,6 +45,14 @@ impl SyncTable {
     pub fn spec(self) -> &'static SyncTableSpec {
         &SPECS[self as usize]
     }
+
+    /// Whether the table records how the person reviewed: the answers, the cards set aside, and the extra cards asked for on a day.
+    pub fn is_review_history(self) -> bool {
+        matches!(
+            self,
+            SyncTable::ReviewLog | SyncTable::ReviewHolds | SyncTable::ReviewDayAllowances
+        )
+    }
 }
 
 impl FromStr for SyncTable {

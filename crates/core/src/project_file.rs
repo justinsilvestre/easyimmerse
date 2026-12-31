@@ -16,6 +16,18 @@ pub const PROJECT_FILE_FORMAT_VERSION: u32 = 1;
 /// The extension of a project file's name, without the leading dot.
 pub const PROJECT_FILE_EXTENSION: &str = "easyimmerse-project";
 
+/// What a project file is for, which decides whether it holds the review history and how it is imported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProjectFilePurpose {
+    /// Holds everything, to restore or update the same project. It counts as a backup of the project.
+    Backup,
+    /// Leaves out what is personal to the exporter: the review history, the Anki state and the folders of local files.
+    /// It is always imported as a separate copy, and does not count as a backup.
+    Share,
+}
+
 /// One project's data as saved to a project file. Media bytes are never included.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
 #[ts(export)]
@@ -24,6 +36,7 @@ pub struct ProjectFile {
     pub format: String,
     /// The format version, currently 1.
     pub format_version: u32,
+    pub purpose: ProjectFilePurpose,
     /// The version of the easyImmerse server that wrote the file, to help with reports of files that will not import.
     pub app_version: String,
     pub exported_at_ms: u64,
@@ -36,6 +49,7 @@ pub struct ProjectFile {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
 #[ts(export)]
 pub struct ProjectFileExportRequest {
+    pub purpose: ProjectFilePurpose,
     /// The absolute path to write the file to, on the server's machine. Null to receive the file in the response.
     pub save_path: Option<String>,
     /// Whether the save path lies inside the app, from which the user has yet to keep a copy.
@@ -66,6 +80,65 @@ pub struct ProjectExportedRequest {
 pub struct ProjectFileImportLocalRequest {
     /// The absolute path of the project file, on the server's machine.
     pub path: String,
+    pub options: ProjectImportOptions,
+}
+
+/// Which project the rows of a backup file go to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProjectImportTarget {
+    /// The project the file was exported from, which is restored or updated.
+    Original,
+    /// A new project with new ids, unconnected to the one the file was exported from.
+    Copy,
+}
+
+/// How to import a project file. A file made to share is imported as a copy whatever the target.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
+#[ts(export)]
+pub struct ProjectImportOptions {
+    pub target: ProjectImportTarget,
+    /// Whether to import the review history the file holds. Leaving it out removes no history that is already here.
+    pub includes_review_history: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
+#[ts(export)]
+pub struct ProjectFilePreviewLocalRequest {
+    /// The absolute path of the project file, on the server's machine.
+    pub path: String,
+}
+
+/// How the project a file was exported from stands on this server, for the person importing it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ProjectStanding {
+    /// This server has never had the project.
+    Unknown,
+    /// The person has the project.
+    Present,
+    /// The person had the project and deleted it.
+    Deleted,
+    /// The project belongs to another account on this server, so the file can be imported only as a copy.
+    OfAnotherAccount,
+}
+
+/// What a project file holds, told before it is imported.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS, ToSchema)]
+#[ts(export)]
+pub struct ProjectFilePreview {
+    pub project_name: String,
+    pub purpose: ProjectFilePurpose,
+    pub exported_at_ms: u64,
+    pub media_file_count: u64,
+    pub flashcard_count: u64,
+    /// The answers given in reviews.
+    pub review_count: u64,
+    /// Whether the file holds any review history: answers, cards set aside, or extra cards asked for on a day.
+    pub has_review_history: bool,
+    pub standing: ProjectStanding,
 }
 
 /// The project as it stands after an import, with what the import changed.

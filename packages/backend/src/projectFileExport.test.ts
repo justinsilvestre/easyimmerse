@@ -27,7 +27,7 @@ const unusedServer = async (): Promise<never> => {
 function download(respond: () => Response = fileResponse) {
   const { calls, serverFetch } = createRecordingFetch(respond);
   const exported = exportProjectFile(
-    { projectId: "p1", savePath: null, staged: false },
+    { projectId: "p1", purpose: "backup", savePath: null, staged: false },
     { server: unusedServer, serverFetch },
   );
   return { calls, exported };
@@ -39,6 +39,7 @@ async function save() {
   const exported = await exportProjectFile(
     {
       projectId: "p1",
+      purpose: "share",
       savePath: "/files/Korean.easyimmerse-project",
       staged: false,
     },
@@ -63,7 +64,11 @@ describe("exportProjectFile", () => {
       path: "/projects/p1/export",
       init: {
         method: "POST",
-        body: JSON.stringify({ save_path: null, staged: false }),
+        body: JSON.stringify({
+          purpose: "backup",
+          save_path: null,
+          staged: false,
+        }),
       },
     });
   });
@@ -92,7 +97,7 @@ describe("exportProjectFile", () => {
 
   it("needs a server to download from", async () => {
     const exported = await exportProjectFile(
-      { projectId: "p1", savePath: null, staged: false },
+      { projectId: "p1", purpose: "backup", savePath: null, staged: false },
       { server: unusedServer, serverFetch: null },
     );
     expect(exported).toMatchObject({ error: { status: "OFFLINE" } });
@@ -107,6 +112,7 @@ describe("exportProjectFile", () => {
         body: {
           kind: "json",
           value: {
+            purpose: "share",
             save_path: "/files/Korean.easyimmerse-project",
             staged: false,
           },

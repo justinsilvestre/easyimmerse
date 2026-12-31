@@ -1,13 +1,18 @@
+import type {
+  ProjectFilePurpose,
+  ProjectImportOptions,
+} from "@easyimmerse/types";
 import type { Effect } from "../app/effect.ts";
 import type { PickedProjectFile } from "../platform/effects.ts";
 
 /** The extension of a project file, with its dot, as file pickers take it. */
 export const projectFileExtension = ".easyimmerse-project";
 
-/** The ids of the export of a project file, of the record that a copy of it was kept, and of the import, of which one each runs at a time. */
+/** The ids of the export of a project file, of the record that a copy of it was kept, of the preview of a file to import, and of its import, of which one each runs at a time. */
 export const projectFileRequestIds = {
   export: "projectFile/export",
   exported: "projectFile/exported",
+  preview: "projectFile/preview",
   import: "projectFile/import",
 };
 
@@ -23,13 +28,19 @@ export function projectFileName(projectName: string | null): string {
  */
 export function exportProjectFile(
   projectId: string,
-  savePath: string | null,
-  staged: boolean,
+  purpose: ProjectFilePurpose,
+  { savePath, staged }: { savePath: string | null; staged: boolean },
 ) {
   return {
     type: "sendRequest",
     id: projectFileRequestIds.export,
-    request: { kind: "exportProjectFile", projectId, savePath, staged },
+    request: {
+      kind: "exportProjectFile",
+      projectId,
+      purpose,
+      savePath,
+      staged,
+    },
   } satisfies Effect;
 }
 
@@ -42,11 +53,23 @@ export function recordProjectExported(projectId: string, throughSeq: number) {
   } satisfies Effect;
 }
 
-/** Imports the picked project file. */
-export function importProjectFile(file: PickedProjectFile) {
+/** Asks what the picked project file holds. */
+export function previewProjectFile(file: PickedProjectFile) {
+  return {
+    type: "sendRequest",
+    id: projectFileRequestIds.preview,
+    request: { kind: "previewProjectFile", file },
+  } satisfies Effect;
+}
+
+/** Imports the picked project file as the options say. */
+export function importProjectFile(
+  file: PickedProjectFile,
+  options: ProjectImportOptions,
+) {
   return {
     type: "sendRequest",
     id: projectFileRequestIds.import,
-    request: { kind: "importProjectFile", file },
+    request: { kind: "importProjectFile", file, options },
   } satisfies Effect;
 }

@@ -21,34 +21,81 @@ import {
 } from "./projectFileRequests.ts";
 import type { RunningProjectFileExport } from "./runningProjectFileExport.ts";
 
+type KeepingCopy = Extract<RunningProjectFileExport, { phase: "keepingCopy" }>;
+
 /**
  * Runs the export of a project to a project file, given the export under way, or null while there is none.
- * The export asks the platform where to save the file; the server then writes it there,
+ * A dialog first asks what the file is for; closing it, or leaving the screen, gives the export up.
+ * The export then asks the platform where to save the file; the server then writes it there,
  * or, on a platform without a save dialog, hands it back for the platform to download.
  * A file written at a staging path inside the app is delivered, and recorded, only once the user keeps a copy of it.
- * One export runs at a time, and it outlasts the screen it was asked for on, so that its outcome is always told.
+ * Only a backup is recorded, since a file made to share leaves out part of the project.
+ * One export runs at a time, and once confirmed it outlasts the screen it was asked for on, so that its outcome is always told.
  */
 export function updateProjectFileExport(
   running: RunningProjectFileExport | null,
   action: AppAction,
   backend: ServerCacheSlice,
 ) {
-  if (action.type === "projectExportRequested")
-    return running === null
-      ? updated(
-          { projectId: action.projectId, stagedThroughSeq: null },
-          {
-            type: "pickProjectFileSavePath",
-            suggestedFileName: fileNameOf(backend, action.projectId),
-          },
-        )
-      : updated(running);
-  if (running === null) return updated(running);
+  switch (running?.phase) {
+    case undefined:
+      return action.type === "projectExportRequested"
+        ? updated({
+            phase: "choosingPurpose",
+            projectId: action.projectId,
+            purpose: "backup",
+          })
+        : updated(null);
+    case "choosingPurpose":
+      return updateChoosingPurpose(running, action, backend);
+    case "choosingPath":
+      return action.type === "projectExportPathPicked"
+        ? pathPicked(running, action.pick)
+        : updated(running);
+    case "writing":
+      return action.type === "requestSettled"
+        ? exportSettled(running, action, backend)
+        : updated(running);
+    case "keepingCopy":
+      return updateKeepingCopy(running, action, backend);
+  }
+}
+
+function updateChoosingPurpose(
+  running: RunningProjectFileExport,
+  action: AppAction,
+  backend: ServerCacheSlice,
+) {
+  const { projectId, purpose } = running;
   switch (action.type) {
-    case "projectExportPathPicked":
-      return pathPicked(running, action.pick);
-    case "requestSettled":
-      return exportSettled(running, action, backend);
+    case "projectExportPurposeChosen":
+      return updated({
+        phase: "choosingPurpose",
+        projectId,
+        purpose: action.purpose,
+      });
+    case "projectExportConfirmed":
+      return updated(
+        { phase: "choosingPath", projectId, purpose },
+        {
+          type: "pickProjectFileSavePath",
+          suggestedFileName: fileNameOf(backend, projectId),
+        },
+      );
+    case "projectExportClosed":
+    case "locationChanged":
+      return updated(null);
+    default:
+      return updated(running);
+  }
+}
+
+function updateKeepingCopy(
+  running: KeepingCopy,
+  action: AppAction,
+  backend: ServerCacheSlice,
+) {
+  switch (action.type) {
     case "projectExportCopyFinished":
       return action.outcome.kind === "saved"
         ? copyKept(running)
@@ -66,10 +113,13 @@ export function updateProjectFileExport(
 /** Sends the export to the chosen path, or for download where the platform has no save dialog; a cancelled dialog ends the export. */
 function pathPicked(running: RunningProjectFileExport, pick: SavePathPick) {
   if (pick.kind === "cancelled") return updated(null);
-  const savePath = pick.kind === "unsupported" ? null : pick.path;
+  const { projectId, purpose } = running;
   return updated(
-    running,
-    exportProjectFile(running.projectId, savePath, pick.kind === "staging"),
+    { phase: "writing", projectId, purpose },
+    exportProjectFile(projectId, purpose, {
+      savePath: pick.kind === "unsupported" ? null : pick.path,
+      staged: pick.kind === "staging",
+    }),
   );
 }
 
@@ -80,7 +130,7 @@ function exportSettled(
 ) {
   if (!isSettled(action, projectFileRequestIds.export, "exportProjectFile"))
     return updated(running);
-  const { projectId } = running;
+  const { projectId, purpose } = running;
   const { outcome, request } = action;
   if (isAborted(outcome)) return updated(null);
   if (!outcome.ok)
@@ -89,23 +139,31 @@ function exportSettled(
       exportFailedNotice(cachedProjectName(backend, projectId), outcome.error),
     );
   if (request.staged && outcome.data.kind === "saved")
-    return updated({ projectId, stagedThroughSeq: outcome.data.through_seq }, {
-      type: "saveProjectFileCopy",
-      path: outcome.data.path,
-      fileName: fileNameOf(backend, projectId),
-    } satisfies Effect);
-  return updated(null, exportedNotice(), ...download(outcome.data));
+    return updated(
+      {
+        phase: "keepingCopy",
+        projectId,
+        purpose,
+        throughSeq: outcome.data.through_seq,
+      },
+      {
+        type: "saveProjectFileCopy",
+        path: outcome.data.path,
+        fileName: fileNameOf(backend, projectId),
+      },
+    );
+  return updated(null, exportedNotice(purpose), ...download(outcome.data));
 }
 
-/** Ends an export whose staged file the user kept a copy of, which makes the project count as backed up. */
-function copyKept({ projectId, stagedThroughSeq }: RunningProjectFileExport) {
-  return stagedThroughSeq === null
-    ? updated(null)
-    : updated(
+/** Ends an export whose staged file the user kept a copy of. A backup then makes the project count as backed up. */
+function copyKept({ projectId, purpose, throughSeq }: KeepingCopy) {
+  return purpose === "backup"
+    ? updated(
         null,
-        recordProjectExported(projectId, stagedThroughSeq),
-        exportedNotice(),
-      );
+        recordProjectExported(projectId, throughSeq),
+        exportedNotice(purpose),
+      )
+    : updated(null, exportedNotice(purpose));
 }
 
 function download(exported: ProjectFileExport) {

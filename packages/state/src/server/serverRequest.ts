@@ -34,6 +34,9 @@ import type {
   PluginForm,
   Project,
   ProjectFileImported,
+  ProjectFilePreview,
+  ProjectFilePurpose,
+  ProjectImportOptions,
   ProjectSettings,
   ReviewAnswerResponse,
   ReviewAnswerUndone,
@@ -316,13 +319,20 @@ export type ServerRequest =
   | {
       kind: "exportProjectFile";
       projectId: string;
+      purpose: ProjectFilePurpose;
       savePath: string | null;
       staged: boolean;
     }
   /** Records that the user kept a copy of a staged project file, which holds the project's changes up to `throughSeq`. */
   | { kind: "recordProjectExported"; projectId: string; throughSeq: number }
-  /** Imports a picked project file: the server reads one with a path, and a browser's file is sent as bytes. */
-  | { kind: "importProjectFile"; file: PickedProjectFile };
+  /** Asks what a picked project file holds: the server reads one with a path, and a browser's file is sent as bytes. */
+  | { kind: "previewProjectFile"; file: PickedProjectFile }
+  /** Imports a picked project file, which reaches the server as it does for its preview. */
+  | {
+      kind: "importProjectFile";
+      file: PickedProjectFile;
+      options: ProjectImportOptions;
+    };
 
 /** The kind of a server request. */
 export type ServerRequestKind = ServerRequest["kind"];
@@ -416,6 +426,7 @@ export type ServerResponses = {
   exportProjectFile: ProjectFileExport;
   // biome-ignore lint/suspicious/noConfusingVoidType: The endpoint answers with no data, which RTK Query types as void.
   recordProjectExported: void;
+  previewProjectFile: ProjectFilePreview;
   importProjectFile: ProjectFileImported;
 };
 

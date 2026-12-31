@@ -1,6 +1,7 @@
 import type { ProjectFileExport } from "@easyimmerse/state";
 import type {
   ProjectFileExportRequest,
+  ProjectFilePurpose,
   ProjectFileSaved,
 } from "@easyimmerse/types";
 import type { BackendResult } from "./backendClient.ts";
@@ -9,9 +10,10 @@ import { readBackendError } from "./httpBackendClient.ts";
 import type { ServerQuery } from "./sendToAnki.ts";
 import type { ServerFetch } from "./serverFetch.ts";
 
-/** The project to export, and the path to save its file at, or null to receive the file. A `staged` file lies inside the app, from which the user has yet to keep a copy. */
+/** The project to export, what its file is for, and the path to save its file at, or null to receive the file. A `staged` file lies inside the app, from which the user has yet to keep a copy. */
 export type ProjectFileExportArgs = {
   projectId: string;
+  purpose: ProjectFilePurpose;
   savePath: string | null;
   staged: boolean;
 };
@@ -28,24 +30,25 @@ export function exportProjectFile(
   args: ProjectFileExportArgs,
   deps: ProjectFileExportDeps,
 ): Promise<BackendResult<ProjectFileExport>> {
-  return args.savePath === null
-    ? downloadFile(args.projectId, deps)
-    : saveFile(args.projectId, args.savePath, args.staged, deps.server);
+  const { projectId, purpose, savePath, staged } = args;
+  return savePath === null
+    ? downloadFile(projectId, { purpose, save_path: null, staged: false }, deps)
+    : saveFile(
+        projectId,
+        { purpose, save_path: savePath, staged },
+        deps.server,
+      );
 }
 
 async function saveFile(
   projectId: string,
-  savePath: string,
-  staged: boolean,
+  request: ProjectFileExportRequest,
   server: ServerQuery,
 ): Promise<BackendResult<ProjectFileExport>> {
   const result = await server({
     method: "POST",
     path: exportPath(projectId),
-    body: {
-      kind: "json",
-      value: { save_path: savePath, staged } satisfies ProjectFileExportRequest,
-    },
+    body: { kind: "json", value: request },
   });
   if ("error" in result) return result;
   return { data: { kind: "saved", ...(result.data as ProjectFileSaved) } };
@@ -53,6 +56,7 @@ async function saveFile(
 
 async function downloadFile(
   projectId: string,
+  request: ProjectFileExportRequest,
   { serverFetch, signal }: ProjectFileExportDeps,
 ): Promise<BackendResult<ProjectFileExport>> {
   if (serverFetch === null) return { error: needsServer };
@@ -60,10 +64,7 @@ async function downloadFile(
     const response = await serverFetch(exportPath(projectId), {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        save_path: null,
-        staged: false,
-      } satisfies ProjectFileExportRequest),
+      body: JSON.stringify(request),
       signal,
     });
     if (!response.ok) return { error: await readBackendError(response) };

@@ -1,28 +1,33 @@
 //! A project's current rows, as a project file holds them, and the record of when the project was last saved to one.
 
 use easyimmerse_core::project::ProjectId;
+use easyimmerse_core::project_file::ProjectFilePurpose;
 use rusqlite::{Connection, params};
 
 use super::changes::{Entry, SyncChange, read_entry};
+use super::project_sharing::without_personal_state;
 use crate::error::StorageError;
 use crate::owners::OwnerId;
 use crate::projects::ensure_project_exists;
 use crate::stored_integer::{read_unsigned, to_stored_integer};
 
-/// A project's current rows, and the change sequence up to which they hold its changes.
+/// A project's current rows as a file of some purpose holds them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProjectSnapshot {
     /// The rows that are not deleted, each with its data, parents before children.
     pub rows: Vec<SyncChange>,
+    /// The change sequence up to which the rows hold the project's changes.
+    /// Zero for a file to share, which leaves some of them out and so backs up none.
     pub through_seq: u64,
 }
 
-/// Reads the owner's project as a project file holds it.
+/// Reads the owner's project as a project file of the purpose holds it.
 /// Everything is read in one transaction, so a change made meanwhile is in neither the rows nor the sequence.
 pub fn project_snapshot(
     conn: &Connection,
     owner: &OwnerId,
     project_id: &ProjectId,
+    purpose: ProjectFilePurpose,
 ) -> Result<ProjectSnapshot, StorageError> {
     let transaction = conn.unchecked_transaction()?;
     let through_seq = transaction.query_row(
@@ -30,9 +35,13 @@ pub fn project_snapshot(
         params![project_id.0],
         |row| read_unsigned(row, 0),
     )?;
-    Ok(ProjectSnapshot {
-        rows: project_rows(&transaction, owner, project_id)?,
-        through_seq,
+    let rows = project_rows(&transaction, owner, project_id)?;
+    Ok(match purpose {
+        ProjectFilePurpose::Backup => ProjectSnapshot { rows, through_seq },
+        ProjectFilePurpose::Share => ProjectSnapshot {
+            rows: without_personal_state(rows)?,
+            through_seq: 0,
+        },
     })
 }
 

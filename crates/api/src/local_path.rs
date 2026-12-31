@@ -1,8 +1,11 @@
 //! The one gate for every request that names a file on the server's own file system.
 //! A file inside one of the server's own directories is readable with any token, since
 //! the server put it there itself; any other path needs a principal allowed to read local paths.
+//! A path that is not absolute names no file: a project file made to share holds bare file names,
+//! which must not lead to whatever lies in the server's working directory.
 
 use std::io::ErrorKind;
+use std::path::Path;
 
 use axum::http::StatusCode;
 
@@ -64,15 +67,22 @@ pub async fn resolve_local_file(
 
 /// Checks that the request may read the file at `path`: any token may read a file in one
 /// of the server's own directories, and a principal allowed to read local paths may read any.
+/// 404 for a path that is not absolute, as for a file that is not there.
 pub fn ensure_local_path_readable(
     principal: &Principal,
     config: &ApiConfig,
     path: &str,
 ) -> Result<(), ApiFailure> {
-    if config.is_server_path(path) {
+    let is_absolute = Path::new(path).is_absolute();
+    if is_absolute && config.is_server_path(path) {
         return Ok(());
     }
-    ensure_local_paths_allowed(principal, config)
+    ensure_local_paths_allowed(principal, config)?;
+    if is_absolute {
+        Ok(())
+    } else {
+        Err(not_found(format!("no file at {path:?}")))
+    }
 }
 
 /// Checks that the request may name any file on the server's machine.
@@ -171,5 +181,27 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(failure.status, StatusCode::NOT_FOUND);
+    }
+
+    /// Cargo runs tests in the crate's directory, where this file exists.
+    const FILE_IN_WORKING_DIRECTORY: &str = "Cargo.toml";
+
+    #[tokio::test]
+    async fn does_not_find_a_bare_file_name_in_the_working_directory() {
+        let failure =
+            resolve_local_file(&Principal::Launch, &config(true), FILE_IN_WORKING_DIRECTORY)
+                .await
+                .unwrap_err();
+        assert_eq!(failure.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn does_not_take_a_bare_file_name_for_a_file_in_a_server_dir() {
+        let mut config = config(false);
+        config.server_dirs.push(env!("CARGO_MANIFEST_DIR").into());
+        let failure = resolve_local_text(&Principal::Launch, &config, FILE_IN_WORKING_DIRECTORY)
+            .await
+            .unwrap_err();
+        assert_eq!(failure.error.code, LOCAL_PATHS_NOT_ALLOWED);
     }
 }

@@ -73,6 +73,7 @@ import type {
   Project,
   ProjectExportedRequest,
   ProjectFileImported,
+  ProjectFilePreview,
   ProjectSettings,
   ReviewAllowanceRequest,
   ReviewAnswerRequest,
@@ -149,7 +150,11 @@ import {
   exportProjectFile,
   type ProjectFileExportArgs,
 } from "./projectFileExport.ts";
-import { importPickedProjectFile } from "./projectFileImport.ts";
+import {
+  importPickedProjectFile,
+  type ProjectFileImportArgs,
+  previewPickedProjectFile,
+} from "./projectFileImport.ts";
 import type { PickedFile } from "./readPickedFile.ts";
 import {
   type AnkiSendArgs,
@@ -1243,7 +1248,7 @@ export const backendApi = createApi({
       },
       invalidatesTags: ["Projects"],
     }),
-    /** Exports a project to a project file, written by the server at a path or handed back for download. The project then counts as backed up. */
+    /** Exports a project to a project file, written by the server at a path or handed back for download. The project then counts as backed up if the file is a backup. */
     exportProjectFile: build.mutation<ProjectFileExport, ProjectFileExportArgs>(
       {
         queryFn: (args, api, _extraOptions, baseQuery) =>
@@ -1276,10 +1281,22 @@ export const backendApi = createApi({
         { type: "Projects", id: projectId },
       ],
     }),
-    /** Imports a picked project file, which may add a project or change any of an existing project's data. */
-    importProjectFile: build.mutation<ProjectFileImported, PickedProjectFile>({
+    /** Reads what a picked project file holds, and how its project stands on the server. */
+    previewProjectFile: build.mutation<ProjectFilePreview, PickedProjectFile>({
       queryFn: (file, api, _extraOptions, baseQuery) =>
-        importPickedProjectFile(file, {
+        previewPickedProjectFile(file, {
+          server: serverQueryOf(baseQuery),
+          browserFileRegistry: (api.extra as BackendThunkExtra)
+            .browserFileRegistry,
+        }),
+    }),
+    /** Imports a picked project file, which may add a project or change any of an existing project's data. */
+    importProjectFile: build.mutation<
+      ProjectFileImported,
+      ProjectFileImportArgs
+    >({
+      queryFn: (args, api, _extraOptions, baseQuery) =>
+        importPickedProjectFile(args, {
           server: serverQueryOf(baseQuery),
           browserFileRegistry: (api.extra as BackendThunkExtra)
             .browserFileRegistry,

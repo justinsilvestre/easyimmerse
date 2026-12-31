@@ -235,9 +235,12 @@ export { defaultTextScale } from "./preferences/textScale.ts";
 export type { Theme, ThemeChoice } from "./preferences/theme.ts";
 export { themeChoices } from "./preferences/theme.ts";
 export type { ProjectFileExport } from "./projectFiles/projectFileExport.ts";
+export { isImportedOnlyAsCopy } from "./projectFiles/projectFileImport.ts";
 export {
   selectIsExportingProject,
   selectIsImportingProject,
+  selectProjectExportPurpose,
+  selectProjectImport,
 } from "./projectFiles/projectFilesSelectors.ts";
 export type {
   ReviewEnd,

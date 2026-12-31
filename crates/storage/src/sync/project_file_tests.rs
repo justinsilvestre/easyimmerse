@@ -2,11 +2,13 @@ use easyimmerse_core::flashcard::FlashcardId;
 use easyimmerse_core::library::LibraryItemId;
 use easyimmerse_core::media_file::MediaFileSource;
 use easyimmerse_core::project::ProjectId;
+use easyimmerse_core::project_file::{ProjectFilePurpose, ProjectImportOptions};
 use easyimmerse_core::review::ReviewRating;
 
 use super::apply_pushed::PushedChange;
 use super::changes::SyncChange;
 use super::project_import::ProjectImport;
+use super::sync_test_support::{WHOLE, exported, file_rows, suspension};
 use super::tables::SyncTable;
 use crate::error::StorageError;
 use crate::review_test_support::{
@@ -15,28 +17,8 @@ use crate::review_test_support::{
 };
 use crate::{OwnerId, Storage};
 
-fn exported(storage: &Storage, project_id: &ProjectId) -> Vec<SyncChange> {
-    storage
-        .project_snapshot(&launch(), project_id)
-        .unwrap()
-        .rows
-}
-
 fn has_row(rows: &[SyncChange], table: SyncTable, key: &str) -> bool {
     rows.iter().any(|row| row.table == table && row.key == key)
-}
-
-fn file_rows(rows: Vec<SyncChange>) -> Vec<PushedChange> {
-    rows.into_iter()
-        .map(|row| PushedChange {
-            table: row.table,
-            key: row.key,
-            updated_at_ms: row.updated_at_ms,
-            is_deleted: row.is_deleted,
-            data: row.data,
-            base_updated_at_ms: None,
-        })
-        .collect()
 }
 
 /// The rows of the placeholder project with one flashcard, as a project file holds them.
@@ -51,7 +33,7 @@ fn import(
     owner: &OwnerId,
     rows: &[PushedChange],
 ) -> Result<ProjectImport, StorageError> {
-    storage.import_project_rows(owner, &project(), rows, NOON_MS)
+    storage.import_project_rows(owner, &project(), rows, &WHOLE, NOON_MS)
 }
 
 mod export {
@@ -212,7 +194,13 @@ mod import {
         let rows = file_rows(exported(&storage, &project()));
         storage.delete_project(&project()).unwrap();
         storage
-            .import_project_rows(&launch(), &project(), &rows, crate::new_row::now_ms())
+            .import_project_rows(
+                &launch(),
+                &project(),
+                &rows,
+                &WHOLE,
+                crate::new_row::now_ms(),
+            )
             .unwrap();
         assert_eq!(storage.list_flashcards(&project()).unwrap().len(), 1);
     }
@@ -275,6 +263,54 @@ mod import {
     }
 }
 
+mod import_without_review_history {
+    use super::*;
+
+    const WITHOUT_HISTORY: ProjectImportOptions = ProjectImportOptions {
+        includes_review_history: false,
+        ..WHOLE
+    };
+
+    fn history(storage: &Storage) -> Vec<SyncChange> {
+        exported(storage, &project())
+            .into_iter()
+            .filter(|row| row.table.is_review_history())
+            .collect()
+    }
+
+    /// A project whose one flashcard was reviewed and suspended.
+    fn reviewed_storage() -> Storage {
+        let storage = seeded_storage();
+        let id = make_flashcard(&storage, &project(), "Haus");
+        rate(&storage, &id, ReviewRating::Good, NOON_MS);
+        storage
+            .hold_review_card(&project(), &id, &suspension(), NOON_MS)
+            .unwrap();
+        storage
+    }
+
+    #[test]
+    fn leaves_out_the_history_of_the_file() {
+        let rows = file_rows(exported(&reviewed_storage(), &project()));
+        let storage = Storage::open_in_memory().unwrap();
+        storage
+            .import_project_rows(&launch(), &project(), &rows, &WITHOUT_HISTORY, NOON_MS)
+            .unwrap();
+        assert_eq!(history(&storage), vec![]);
+    }
+
+    #[test]
+    fn keeps_the_history_already_here() {
+        let storage = reviewed_storage();
+        let before = history(&storage);
+        let rows = file_rows(exported(&storage, &project()));
+        storage
+            .import_project_rows(&launch(), &project(), &rows, &WITHOUT_HISTORY, NOON_MS)
+            .unwrap();
+        assert_eq!(history(&storage), before);
+    }
+}
+
 mod import_over_deletions {
     use easyimmerse_core::media_file::MediaFileId;
 
@@ -296,7 +332,7 @@ mod import_over_deletions {
 
     fn import_now(storage: &Storage, rows: &[PushedChange]) -> ProjectImport {
         storage
-            .import_project_rows(&launch(), &project(), rows, now_ms())
+            .import_project_rows(&launch(), &project(), rows, &WHOLE, now_ms())
             .unwrap()
     }
 
@@ -315,7 +351,7 @@ mod import_over_deletions {
         let source = seeded_storage();
         let rows = file_rows(exported(&storage, &project()));
         source
-            .import_project_rows(&launch(), &project(), &rows, now_ms())
+            .import_project_rows(&launch(), &project(), &rows, &WHOLE, now_ms())
             .unwrap();
         let id = FlashcardId(crate::new_row::generate_id());
         let mut card = draft("Haus");
@@ -385,7 +421,7 @@ mod import_over_deletions {
         storage.delete_project(&project()).unwrap();
         let ten_minutes_ago = now_ms() - 600_000;
         storage
-            .import_project_rows(&launch(), &project(), &rows, ten_minutes_ago)
+            .import_project_rows(&launch(), &project(), &rows, &WHOLE, ten_minutes_ago)
             .unwrap();
         assert!(storage.get_project(&project()).is_ok());
     }
@@ -459,6 +495,7 @@ mod import_of_a_crafted_file {
             &launch(),
             &project(),
             &rows,
+            &WHOLE,
             crate::new_row::now_ms() + 1_000,
         );
         assert!(matches!(result, Err(StorageError::ProjectFileInvalid(_))));
@@ -470,7 +507,7 @@ mod backed_up {
 
     fn through_seq(storage: &Storage) -> u64 {
         storage
-            .project_snapshot(&launch(), &project())
+            .project_snapshot(&launch(), &project(), ProjectFilePurpose::Backup)
             .unwrap()
             .through_seq
     }

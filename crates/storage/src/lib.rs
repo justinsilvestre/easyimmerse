@@ -57,6 +57,7 @@ pub use sync::conflict_descriptions::RowNames;
 pub use sync::conflicts::NewConflict;
 pub use sync::inbox::{AppliedInbox, PulledRow};
 pub use sync::project_import::ProjectImport;
+pub use sync::project_preview::ProjectRowsPreview;
 pub use sync::project_rows::ProjectSnapshot;
 pub use sync::push_answers::{AnsweredPush, PushAnswer};
 pub use sync::remotes::{NewRemote, RemoteKind, StoredRemote};
@@ -82,6 +83,7 @@ use easyimmerse_core::lookup::{
 use easyimmerse_core::media_copy::StoredCopy;
 use easyimmerse_core::media_file::{MediaFile, MediaFileId, MediaFileSource, MediaOrigin};
 use easyimmerse_core::project::{Project, ProjectId, ProjectSettings};
+use easyimmerse_core::project_file::{ProjectFilePurpose, ProjectImportOptions};
 use easyimmerse_core::review::{
     ReviewAllowanceRequest, ReviewAnswerId, ReviewAnswerRequest, ReviewAnswerResponse,
     ReviewAnswerUndone, ReviewCounts, ReviewHoldRequest, ReviewLogEntry, ReviewProgress,
@@ -895,13 +897,26 @@ impl Storage {
         self.write(|conn| sync::apply_pushed::apply_pushed_batch(conn, owner, rows, now_ms))
     }
 
-    /// Reads the owner's project as a project file holds it: its rows that are not deleted, and how far its changes go.
+    /// Reads the owner's project as a project file of the purpose holds it: its rows that are not deleted,
+    /// without the owner's personal state in a file to share, and how far its changes go.
     pub fn project_snapshot(
         &self,
         owner: &OwnerId,
         project_id: &ProjectId,
+        purpose: ProjectFilePurpose,
     ) -> Result<ProjectSnapshot, StorageError> {
-        self.read(|conn| sync::project_rows::project_snapshot(conn, owner, project_id))
+        self.read(|conn| sync::project_rows::project_snapshot(conn, owner, project_id, purpose))
+    }
+
+    /// Tells what the rows of a project file hold and how the project stands for the owner, storing nothing.
+    /// Fails with `ProjectFileInvalid` when the rows are not those of the one project.
+    pub fn preview_project_rows(
+        &self,
+        owner: &OwnerId,
+        project_id: &ProjectId,
+        rows: &[PushedChange],
+    ) -> Result<ProjectRowsPreview, StorageError> {
+        self.read(|conn| sync::project_preview::preview_project_rows(conn, owner, project_id, rows))
     }
 
     /// Records that a project file holds the project's changes up to `through_seq`,
@@ -917,7 +932,7 @@ impl Storage {
         })
     }
 
-    /// Applies the rows of a project file as the owner's, all or none.
+    /// Applies the rows of a project file as the owner's, all or none, to the original project or as a separate copy.
     /// Fails with `ProjectOfAnotherOwner` when a row belongs to another owner,
     /// and with `ProjectFileInvalid` when the rows are not those of the one project or one cannot be stored.
     pub fn import_project_rows(
@@ -925,10 +940,13 @@ impl Storage {
         owner: &OwnerId,
         project_id: &ProjectId,
         rows: &[PushedChange],
+        options: &ProjectImportOptions,
         now_ms: u64,
     ) -> Result<ProjectImport, StorageError> {
         self.write(|conn| {
-            sync::project_import::import_project_rows(conn, owner, project_id, rows, now_ms)
+            sync::project_import::import_project_rows(
+                conn, owner, project_id, rows, options, now_ms,
+            )
         })
     }
 

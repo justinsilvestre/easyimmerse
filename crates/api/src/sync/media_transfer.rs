@@ -147,11 +147,13 @@ fn upload_one(
 }
 
 /// The file holding the media file's bytes here: its source path when that exists, else this server's own copy.
+/// A bare file name, as a project file made to share holds, is no path.
 fn readable_bytes(
     engine: &SyncEngine,
     media_file: &MediaFile,
 ) -> Result<Option<PathBuf>, RoundError> {
     if let MediaFileSource::Path { path } = &media_file.source
+        && Path::new(path).is_absolute()
         && Path::new(path).is_file()
     {
         return Ok(Some(PathBuf::from(path)));

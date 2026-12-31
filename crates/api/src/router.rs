@@ -127,6 +127,8 @@ fn protected_routes() -> OpenApiRouter<AppState> {
         .routes(routes!(project_files::record_project_exported))
         .routes(routes!(project_files::import_project_file_body))
         .routes(routes!(project_files::import_project_file_local))
+        .routes(routes!(project_files::preview_project_file_body))
+        .routes(routes!(project_files::preview_project_file_local))
         .routes(routes!(
             flashcards::list_flashcards,
             flashcards::create_flashcard

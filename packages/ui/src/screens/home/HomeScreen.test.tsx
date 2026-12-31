@@ -15,6 +15,7 @@ import {
   fixtureResponses,
 } from "../../testSupport/fixtureResponses.ts";
 import { renderWithAppStore } from "../../testSupport/renderWithAppStore.tsx";
+import { exampleProjectFilePreview } from "./exampleProjectFilePreview.ts";
 import { HomeScreen } from "./HomeScreen.tsx";
 
 const offlineClient: BackendClient = {
@@ -47,6 +48,28 @@ function createManagerClient() {
 
 function renderHome(client?: BackendClient) {
   return renderWithAppStore(<HomeScreen />, client);
+}
+
+/** Renders the home screen and picks a project file that holds a backup of a project the user still has. */
+async function pickProjectFile() {
+  const client = createFakeBackendClient({
+    ...fixtureResponses,
+    "POST /projects/preview-file-local": exampleProjectFilePreview,
+    "POST /projects/import-local": {
+      project: { ...fixtureProject, id: "p2" },
+      imported_rows: 3,
+      superseded_rows: 0,
+    },
+  });
+  const { effects, store } = renderHome(client);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Import project file" }),
+  );
+  effects.resolvePickProjectFile({
+    name: "Beta.easyimmerse-project",
+    source: { kind: "path", path: "/files/Beta.easyimmerse-project" },
+  });
+  return { client, store };
 }
 
 describe("HomeScreen", () => {
@@ -122,23 +145,52 @@ describe("HomeScreen", () => {
       ).toHaveProperty("disabled", true);
     });
 
-    it("opens the imported project", async () => {
-      const client = createFakeBackendClient({
-        ...fixtureResponses,
-        "POST /projects/import-local": {
-          project: { ...fixtureProject, id: "p2" },
-          imported_rows: 3,
-          superseded_rows: 0,
-        },
-      });
-      const { effects, store } = renderHome(client);
+    it("shows what the picked file holds", async () => {
+      await pickProjectFile();
+      expect(await screen.findByText("Included (340 reviews)")).toBeDefined();
+    });
+
+    it("clears the review history when a separate copy is chosen", async () => {
+      await pickProjectFile();
       fireEvent.click(
-        await screen.findByRole("button", { name: "Import project file" }),
+        await screen.findByRole("radio", { name: "Add a separate copy" }),
       );
-      effects.resolvePickProjectFile({
-        name: "Beta.easyimmerse-project",
-        source: { kind: "path", path: "/files/Beta.easyimmerse-project" },
-      });
+      expect(
+        screen.getByRole("checkbox", { name: /Include review history/ }),
+      ).toHaveProperty("checked", false);
+    });
+
+    it("closes the dialog on Cancel", async () => {
+      await pickProjectFile();
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("sends the options chosen with the file", async () => {
+      const { client } = await pickProjectFile();
+      fireEvent.click(
+        await screen.findByRole("radio", { name: "Add a separate copy" }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Import" }));
+      await waitFor(() =>
+        expect(client.requests).toContainEqual(
+          expect.objectContaining({
+            path: "/projects/import-local",
+            body: {
+              kind: "json",
+              value: {
+                path: "/files/Beta.easyimmerse-project",
+                options: { target: "copy", includes_review_history: false },
+              },
+            },
+          }),
+        ),
+      );
+    });
+
+    it("opens the imported project", async () => {
+      const { store } = await pickProjectFile();
+      fireEvent.click(await screen.findByRole("button", { name: "Import" }));
       await waitFor(() =>
         expect(selectRoute(store.getState())).toEqual({
           screen: "project",

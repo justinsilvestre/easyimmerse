@@ -1,4 +1,7 @@
-import type { ProjectFileImported } from "@easyimmerse/types";
+import type {
+  ProjectFileImported,
+  ProjectFilePurpose,
+} from "@easyimmerse/types";
 import { actions } from "../app/appAction.ts";
 import { dispatch } from "../app/dispatchEffect.ts";
 import type { NoticeTone } from "../notices/noticesState.ts";
@@ -23,7 +26,7 @@ const exportReasons: Reasons = { ...serverReasons, save_failed: notWritable };
 const notReadable =
   "The file couldn't be opened. Check that it is still where it was, then choose it again.";
 
-/** Why an import failed and what to do next, by the failure's code or status. */
+/** Why the preview or the import of a file failed and what to do next, by the failure's code or status. */
 const importReasons: Reasons = {
   ...serverReasons,
   invalid_project_file:
@@ -31,7 +34,7 @@ const importReasons: Reasons = {
   project_file_too_new:
     "It was made by a later version of easyImmerse. Update easyImmerse, then import it again.",
   project_of_another_owner:
-    "Its project belongs to another account on this server. Log in to that account to import it.",
+    "Its project belongs to another account on this server. Import the file again and add it as a separate copy.",
   payload_too_large: "It is larger than the 512 MB a project file may have.",
   browserFileGone: notReadable,
   browserFileUnreadable: notReadable,
@@ -39,9 +42,14 @@ const importReasons: Reasons = {
   404: notReadable,
 };
 
-/** Tells that the project was exported to a project file. */
-export function exportedNotice() {
-  return notice("success", "Exported the project file.");
+/** Tells that the project was exported to a project file, a file to share in words that suggest no backup. */
+export function exportedNotice(purpose: ProjectFilePurpose) {
+  return notice(
+    "success",
+    purpose === "backup"
+      ? "Exported the project file."
+      : "The project file is ready to share.",
+  );
 }
 
 /** Tells that the export of a project failed, why when the cause is known, and what to do next. */

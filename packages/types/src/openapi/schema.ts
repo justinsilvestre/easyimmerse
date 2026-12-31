@@ -937,8 +937,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Imports a project file sent as the request body. The project keeps its id, so a file of a project this server
-         *     already holds updates it: of each row, the version changed later is kept. A project deleted here comes back whole.
+         * Imports a project file sent as the request body, into the original project or as a separate copy.
+         *     The original project keeps its id, so a file of a project this server already holds updates it:
+         *     of each row, the version changed later is kept. A project deleted here comes back whole.
+         *     A copy gets new ids throughout, belongs to the person importing it, and leaves the original as it is.
+         *     A file made to share is always imported as a copy.
          */
         post: operations["importProjectFile"];
         delete?: never;
@@ -958,6 +961,43 @@ export interface paths {
         put?: never;
         /** Imports the project file at a path on the server's machine, as `importProjectFile` imports one sent in the body. */
         post: operations["importProjectFileLocal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/preview-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tells what a project file sent as the request body holds, and how its project stands for the person importing it.
+         *     Nothing is stored.
+         */
+        post: operations["previewProjectFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/preview-file-local": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tells what the project file at a path on the server's machine holds, as `previewProjectFile` tells of one sent in the body. */
+        post: operations["previewProjectFileLocal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1155,9 +1195,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Saves the project's settings, media file list, subtitle tracks, alignments, flashcards and review history as a project file.
-         *     Media files themselves are left out. Once the file has been saved, or sent to the client in full,
-         *     the project counts as backed up until it next changes; a staged file counts only once `recordProjectExported` is called.
+         * Saves the project's settings, media file list, subtitle tracks, alignments and flashcards as a project file.
+         *     Media files themselves are left out. A backup also holds the review history and the flashcards' Anki state.
+         *     Once a backup has been saved, or sent to the client in full, the project counts as backed up until it next changes;
+         *     a staged one counts only once `recordProjectExported` is called.
+         *     A file to share holds neither, names local files without their folders, and never counts as a backup;
+         *     its `through_seq` is zero.
          */
         post: operations["exportProjectFile"];
         delete?: never;
@@ -3491,10 +3534,12 @@ export interface components {
             format_version: number;
             project_id: components["schemas"]["ProjectId"];
             project_name: string;
+            purpose: components["schemas"]["ProjectFilePurpose"];
             /** @description The project's current rows, parents before children. Deleted rows are left out. */
             rows: components["schemas"]["SyncRow"][];
         };
         ProjectFileExportRequest: {
+            purpose: components["schemas"]["ProjectFilePurpose"];
             /** @description The absolute path to write the file to, on the server's machine. Null to receive the file in the response. */
             save_path?: string | null;
             /**
@@ -3504,6 +3549,7 @@ export interface components {
             staged?: boolean;
         };
         ProjectFileImportLocalRequest: {
+            options: components["schemas"]["ProjectImportOptions"];
             /** @description The absolute path of the project file, on the server's machine. */
             path: string;
         };
@@ -3521,6 +3567,34 @@ export interface components {
              */
             superseded_rows: number;
         };
+        /** @description What a project file holds, told before it is imported. */
+        ProjectFilePreview: {
+            /** Format: int64 */
+            exported_at_ms: number;
+            /** Format: int64 */
+            flashcard_count: number;
+            /** @description Whether the file holds any review history: answers, cards set aside, or extra cards asked for on a day. */
+            has_review_history: boolean;
+            /** Format: int64 */
+            media_file_count: number;
+            project_name: string;
+            purpose: components["schemas"]["ProjectFilePurpose"];
+            /**
+             * Format: int64
+             * @description The answers given in reviews.
+             */
+            review_count: number;
+            standing: components["schemas"]["ProjectStanding"];
+        };
+        ProjectFilePreviewLocalRequest: {
+            /** @description The absolute path of the project file, on the server's machine. */
+            path: string;
+        };
+        /**
+         * @description What a project file is for, which decides whether it holds the review history and how it is imported.
+         * @enum {string}
+         */
+        ProjectFilePurpose: "backup" | "share";
         /** @description Where the server wrote the project file. */
         ProjectFileSaved: {
             path: string;
@@ -3531,6 +3605,17 @@ export interface components {
             through_seq: number;
         };
         ProjectId: string;
+        /** @description How to import a project file. A file made to share is imported as a copy whatever the target. */
+        ProjectImportOptions: {
+            /** @description Whether to import the review history the file holds. Leaving it out removes no history that is already here. */
+            includes_review_history: boolean;
+            target: components["schemas"]["ProjectImportTarget"];
+        };
+        /**
+         * @description Which project the rows of a backup file go to.
+         * @enum {string}
+         */
+        ProjectImportTarget: "original" | "copy";
         /** @description Everything a user sets about a project, as the project form edits it. */
         ProjectSettings: {
             /** @description Tags every new flashcard gets. */
@@ -3554,6 +3639,11 @@ export interface components {
             /** @description The language translations and definitions are in, as a BCP 47 code. */
             translation_language: string;
         };
+        /**
+         * @description How the project a file was exported from stands on this server, for the person importing it.
+         * @enum {string}
+         */
+        ProjectStanding: "unknown" | "present" | "deleted" | "of_another_account";
         /** @description What the server did with one pushed row. */
         PushOutcome: {
             current?: components["schemas"]["SyncRow"] | null;
@@ -7936,7 +8026,12 @@ export interface operations {
     };
     importProjectFile: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description The project the rows go to; a file made to share is imported as a copy whatever the target */
+                target: components["schemas"]["ProjectImportTarget"];
+                /** @description Whether to import the review history the file holds. Leaving it out removes no history that is already here */
+                includes_review_history: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7956,7 +8051,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectFileImported"];
                 };
             };
-            /** @description Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`) */
+            /** @description Not a project file this server reads, or one whose rows cannot be stored (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`), or query parameters that are missing or wrong */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7974,7 +8069,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The project belongs to another account on this server (code `project_of_another_owner`) */
+            /** @description The target is the original project, which belongs to another account on this server (code `project_of_another_owner`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8061,8 +8156,137 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description The project belongs to another account on this server (code `project_of_another_owner`) */
+            /** @description The target is the original project, which belongs to another account on this server (code `project_of_another_owner`) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    previewProjectFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectFile"];
+            };
+        };
+        responses: {
+            /** @description What the file holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFilePreview"];
+                };
+            };
+            /** @description Not a project file this server reads (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The file is larger than 512 MiB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unexpected Host header */
+            421: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    previewProjectFileLocal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectFilePreviewLocalRequest"];
+            };
+        };
+        responses: {
+            /** @description What the file holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectFilePreview"];
+                };
+            };
+            /** @description Not a project file this server reads (code `invalid_project_file`), or one written by a later version (code `project_file_too_new`), or a file that could not be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description The token may not read local paths (code `local_paths_not_allowed`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Nothing at the given path */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

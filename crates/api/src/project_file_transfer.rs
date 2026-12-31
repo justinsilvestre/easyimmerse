@@ -1,4 +1,4 @@
-//! Building a project file from storage, delivering it, and importing one.
+//! Building a project file from storage, delivering it, and previewing and importing one.
 
 use axum::Json;
 use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
@@ -7,7 +7,8 @@ use axum::response::{IntoResponse, Response};
 use easyimmerse_core::project::ProjectId;
 use easyimmerse_core::project_file::{
     PROJECT_FILE_EXTENSION, PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION, ProjectFile,
-    ProjectFileImported, ProjectFileSaved,
+    ProjectFileImported, ProjectFilePreview, ProjectFilePurpose, ProjectFileSaved,
+    ProjectImportOptions, ProjectImportTarget,
 };
 use easyimmerse_core::sync::SyncRow;
 use easyimmerse_storage::{OwnerId, PushedChange};
@@ -30,9 +31,10 @@ const PROJECT_FILE_TOO_NEW: &str = "project_file_too_new";
 /// A project file as it is delivered: its contents written out, and the project it holds.
 pub struct WrittenProjectFile {
     pub project_id: ProjectId,
+    pub purpose: ProjectFilePurpose,
     pub file_name: String,
     pub bytes: Vec<u8>,
-    /// The change sequence up to which the file holds the project's changes.
+    /// The change sequence up to which the file holds the project's changes, or zero for a file to share, which backs up none.
     pub through_seq: u64,
 }
 
@@ -48,17 +50,19 @@ pub async fn write_project_file(
     state: &AppState,
     owner: OwnerId,
     project_id: ProjectId,
+    purpose: ProjectFilePurpose,
 ) -> Result<WrittenProjectFile, ApiFailure> {
     let (project, snapshot) = state
         .with_storage(move |storage| {
             let project = storage.get_project(&project_id)?;
-            let snapshot = storage.project_snapshot(&owner, &project_id)?;
+            let snapshot = storage.project_snapshot(&owner, &project_id, purpose)?;
             Ok((project, snapshot))
         })
         .await?;
     let file = ProjectFile {
         format: PROJECT_FILE_FORMAT.to_string(),
         format_version: PROJECT_FILE_FORMAT_VERSION,
+        purpose,
         app_version: env!("CARGO_PKG_VERSION").to_string(),
         exported_at_ms: now_ms(),
         project_id: project.id.clone(),
@@ -68,6 +72,7 @@ pub async fn write_project_file(
     let bytes = serde_json::to_vec_pretty(&file).map_err(|error| internal(error.to_string()))?;
     Ok(WrittenProjectFile {
         project_id: project.id,
+        purpose,
         file_name: project_file_name(&project.settings.name),
         bytes,
         through_seq: snapshot.through_seq,
@@ -79,7 +84,7 @@ pub fn project_file_name(project_name: &str) -> String {
     format!("{}.{PROJECT_FILE_EXTENSION}", safe_file_name(project_name))
 }
 
-/// Writes the file to the path, answering where it was saved. The export is recorded unless the file is only `staged`.
+/// Writes the file to the path, answering where it was saved. The export of a backup is recorded unless the file is only `staged`.
 pub async fn save_project_file(
     state: &AppState,
     file: WrittenProjectFile,
@@ -96,19 +101,22 @@ pub async fn save_project_file(
             )
         })?;
     let through_seq = file.through_seq;
-    if !staged {
+    if file.purpose == ProjectFilePurpose::Backup && !staged {
         record_export(state, file.project_id, through_seq).await?;
     }
     Ok(Json(ProjectFileSaved { path, through_seq }).into_response())
 }
 
-/// Sends the file as the response body, and records the export once the body has been sent in full.
+/// Sends the file as the response body, and records the export of a backup once the body has been sent in full.
 pub fn project_file_download(state: AppState, file: WrittenProjectFile) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
     headers.insert(CONTENT_DISPOSITION, attachment_disposition(&file.file_name));
     let project_id = file.project_id;
     let body = body_then(file.bytes, async move {
+        if file.purpose == ProjectFilePurpose::Share {
+            return;
+        }
         if let Err(failure) = record_export(&state, project_id, file.through_seq).await {
             tracing::error!("could not record the export: {}", failure.error.message);
         }
@@ -130,18 +138,29 @@ pub async fn record_export(
 }
 
 /// Imports the project file in `bytes` as the owner's and answers the project as it now stands.
+/// A file made to share is imported as a copy whatever the options say.
 pub async fn import_project_file(
     state: &AppState,
     owner: OwnerId,
     bytes: &[u8],
+    options: ProjectImportOptions,
 ) -> Result<ProjectFileImported, ApiFailure> {
     let file = parse_project_file(bytes)?;
+    let options = match file.purpose {
+        ProjectFilePurpose::Backup => options,
+        ProjectFilePurpose::Share => ProjectImportOptions {
+            target: ProjectImportTarget::Copy,
+            ..options
+        },
+    };
     let project_id = file.project_id;
-    let rows: Vec<PushedChange> = file.rows.into_iter().map(pushed_change_of).collect();
+    let rows = pushed_changes_of(file.rows);
     let (import, project) = state
         .with_storage(move |storage| {
-            let import = storage.import_project_rows(&owner, &project_id, &rows, now_ms())?;
-            Ok((import, storage.get_project(&project_id)?))
+            let import =
+                storage.import_project_rows(&owner, &project_id, &rows, &options, now_ms())?;
+            let project = storage.get_project(&import.project_id)?;
+            Ok((import, project))
         })
         .await?;
     // An imported media file whose choice to keep a copy was turned off has lost its copy here.
@@ -150,6 +169,30 @@ pub async fn import_project_file(
         project,
         imported_rows: import.imported_rows,
         superseded_rows: import.superseded_rows,
+    })
+}
+
+/// Tells what the project file in `bytes` holds and how its project stands for the owner, storing nothing.
+pub async fn preview_project_file(
+    state: &AppState,
+    owner: OwnerId,
+    bytes: &[u8],
+) -> Result<ProjectFilePreview, ApiFailure> {
+    let file = parse_project_file(bytes)?;
+    let project_id = file.project_id;
+    let rows = pushed_changes_of(file.rows);
+    let preview = state
+        .with_storage(move |storage| storage.preview_project_rows(&owner, &project_id, &rows))
+        .await?;
+    Ok(ProjectFilePreview {
+        project_name: file.project_name,
+        purpose: file.purpose,
+        exported_at_ms: file.exported_at_ms,
+        media_file_count: preview.media_file_count,
+        flashcard_count: preview.flashcard_count,
+        review_count: preview.review_count,
+        has_review_history: preview.has_review_history,
+        standing: preview.standing,
     })
 }
 
@@ -178,6 +221,10 @@ fn parse_project_file(bytes: &[u8]) -> Result<ProjectFile, ApiFailure> {
 
 fn unreadable_file(error: serde_json::Error) -> ApiFailure {
     invalid_file(format!("the file is not a project file: {error}"))
+}
+
+fn pushed_changes_of(rows: Vec<SyncRow>) -> Vec<PushedChange> {
+    rows.into_iter().map(pushed_change_of).collect()
 }
 
 fn pushed_change_of(row: SyncRow) -> PushedChange {

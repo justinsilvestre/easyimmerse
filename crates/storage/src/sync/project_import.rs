@@ -1,9 +1,10 @@
-//! Importing the rows of a project file as the owner's, which restores the project or brings it from another installation.
-//! Rows keep their ids, so of a row this server already holds, the version with the later modification time is kept.
+//! Importing the rows of a project file as the owner's: into the project the file was exported from, or as a separate copy.
+//! In the original project rows keep their ids, so of a row this server already holds, the version with the later modification time is kept.
 
 use std::collections::{HashMap, HashSet};
 
 use easyimmerse_core::project::ProjectId;
+use easyimmerse_core::project_file::{ProjectImportOptions, ProjectImportTarget};
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::Value;
 
@@ -11,6 +12,7 @@ use super::apply_pushed::{
     PushRejection, PushVerdict, PushedChange, apply_pushed_rows, clamped, parents_of, text_of,
 };
 use super::changes::change_of;
+use super::project_copy::{ProjectCopy, copy_project_rows};
 use super::tables::SyncTable;
 use crate::alignments::list_alignments;
 use crate::anki_pending_deletions::list_anki_pending_deletions;
@@ -24,8 +26,10 @@ use crate::review_rows::{list_log_entries, list_review_cards};
 use crate::subtitle_tracks::list_subtitle_tracks;
 
 /// What importing a project file changed.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProjectImport {
+    /// The project the rows went to: the file's own, or the new copy.
+    pub project_id: ProjectId,
     /// The rows written, as new rows or over older versions.
     pub imported_rows: u64,
     /// The rows left out because this server holds a newer version, or deleted a parent since.
@@ -33,6 +37,7 @@ pub struct ProjectImport {
 }
 
 /// Applies the rows of a project file as the owner's in one transaction, all or none.
+/// Review history that the options leave out counts neither as imported nor as superseded.
 /// A project deleted here comes back whole: its rows count as changed at `now_ms`, or just after the latest deletion among them,
 /// so that they also replace the deletions on remotes.
 pub fn import_project_rows(
@@ -40,17 +45,30 @@ pub fn import_project_rows(
     owner: &OwnerId,
     project_id: &ProjectId,
     rows: &[PushedChange],
+    options: &ProjectImportOptions,
     now_ms: u64,
 ) -> Result<ProjectImport, StorageError> {
     check_project_rows(project_id, rows)?;
+    let chosen: Vec<PushedChange> = rows
+        .iter()
+        .filter(|row| options.includes_review_history || !row.table.is_review_history())
+        .cloned()
+        .collect();
+    let ProjectCopy { project_id, rows } = match options.target {
+        ProjectImportTarget::Original => ProjectCopy {
+            project_id: project_id.clone(),
+            rows: chosen,
+        },
+        ProjectImportTarget::Copy => copy_project_rows(project_id, chosen, now_ms)?,
+    };
     let mut transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    check_not_in_another_project(&transaction, owner, project_id, rows)?;
-    let prepared = prepare_rows(&transaction, owner, project_id, rows, now_ms)?;
+    check_not_in_another_project(&transaction, owner, &project_id, &rows)?;
+    let prepared = prepare_rows(&transaction, owner, &project_id, &rows, now_ms)?;
     let verdicts = apply_pushed_rows(&mut transaction, owner, &prepared.rows, prepared.now_ms)
         .map_err(refuse_unreadable)?;
-    let mut import = tally(project_id, &prepared.rows, verdicts)?;
+    let mut import = tally(&project_id, &prepared.rows, verdicts)?;
     import.superseded_rows += prepared.left_out_rows;
-    check_readable(&transaction, project_id).map_err(refuse_unreadable)?;
+    check_readable(&transaction, &project_id).map_err(refuse_unreadable)?;
     transaction.commit()?;
     Ok(import)
 }
@@ -258,7 +276,11 @@ fn tally(
     rows: &[PushedChange],
     verdicts: Vec<PushVerdict>,
 ) -> Result<ProjectImport, StorageError> {
-    let mut import = ProjectImport::default();
+    let mut import = ProjectImport {
+        project_id: project_id.clone(),
+        imported_rows: 0,
+        superseded_rows: 0,
+    };
     for (row, verdict) in rows.iter().zip(verdicts) {
         match verdict {
             PushVerdict::Applied { .. } | PushVerdict::AppliedOverConcurrent { .. } => {
@@ -285,7 +307,10 @@ fn tally(
 
 /// Checks that the rows are the live rows of one project, holding the project's own row,
 /// and that every row they refer to is among them.
-fn check_project_rows(project_id: &ProjectId, rows: &[PushedChange]) -> Result<(), StorageError> {
+pub(super) fn check_project_rows(
+    project_id: &ProjectId,
+    rows: &[PushedChange],
+) -> Result<(), StorageError> {
     if let Some(row) = rows.iter().find(|row| row.is_deleted) {
         return Err(invalid(format!("the row {:?} is deleted", row.key)));
     }
@@ -346,6 +371,6 @@ fn is_project_scoped(table: SyncTable) -> bool {
     )
 }
 
-fn invalid(reason: String) -> StorageError {
+pub(super) fn invalid(reason: String) -> StorageError {
     StorageError::ProjectFileInvalid(reason)
 }

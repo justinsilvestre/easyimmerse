@@ -91,25 +91,54 @@ describe("ProjectScreen", () => {
     expect(await screen.findByRole("heading", { name: "Alpha" })).toBeDefined();
   });
 
-  it("asks where to save a project file named after the project when Export project file is clicked", async () => {
-    const { effects } = renderProject();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Export project file" }),
-    );
-    expect(effects.calls).toContainEqual({
-      type: "pickSavePath",
-      suggestedFileName: "Alpha.easyimmerse-project",
-    });
-  });
+  describe("when Export project file is clicked", () => {
+    async function openExport() {
+      const { effects } = renderProject();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Export project file" }),
+      );
+      return effects;
+    }
 
-  it("shows the export as under way until the file is saved", async () => {
-    renderProject();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Export project file" }),
-    );
-    expect(
-      screen.getByRole("button", { name: "Exporting project file…" }),
-    ).toHaveProperty("disabled", true);
+    it("offers a backup first", async () => {
+      await openExport();
+      expect(
+        screen.getByRole("radio", { name: "Back up my project" }),
+      ).toHaveProperty("checked", true);
+    });
+
+    it("chooses to share the project", async () => {
+      await openExport();
+      fireEvent.click(
+        screen.getByRole("radio", { name: "Share with someone" }),
+      );
+      expect(
+        screen.getByRole("radio", { name: "Share with someone" }),
+      ).toHaveProperty("checked", true);
+    });
+
+    it("closes the dialog on Cancel", async () => {
+      await openExport();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("asks where to save a file named after the project on Export", async () => {
+      const effects = await openExport();
+      fireEvent.click(screen.getByRole("button", { name: "Export" }));
+      expect(effects.calls).toContainEqual({
+        type: "pickSavePath",
+        suggestedFileName: "Alpha.easyimmerse-project",
+      });
+    });
+
+    it("shows the export as under way until the file is saved", async () => {
+      await openExport();
+      fireEvent.click(screen.getByRole("button", { name: "Export" }));
+      expect(
+        screen.getByRole("button", { name: "Exporting project file…" }),
+      ).toHaveProperty("disabled", true);
+    });
   });
 
   it("offers to set up dictionaries when none covers the project's languages", async () => {
